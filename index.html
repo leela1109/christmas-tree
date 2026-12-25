@@ -1,0 +1,3197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="圣诞树" />
+  <title>Merry Christmas — 互动星光圣诞树</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #04050a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #fff8e7;
+    }
+
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #scene:active {
+      cursor: grabbing;
+    }
+
+    /* Hidden webcam video for offline hand gesture tracking */
+    #cam-video {
+      display: none;
+    }
+
+    /* Top-right tiny camera PIP preview when hand gesture is active */
+    #cam-pip {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 152px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: rgba(8, 12, 24, 0.78);
+      border: 1px solid rgba(255, 224, 152, 0.35);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      z-index: 35;
+      display: none;
+      backdrop-filter: blur(8px);
+    }
+
+    #cam-pip.visible {
+      display: block;
+    }
+
+    #cam-canvas {
+      width: 152px;
+      height: 114px;
+      display: block;
+      transform: scaleX(-1);
+    }
+
+    #cam-status {
+      padding: 5px 8px;
+      font-size: 11px;
+      text-align: center;
+      color: #ffe9b8;
+      background: rgba(10, 14, 28, 0.85);
+      border-top: 1px solid rgba(255, 224, 152, 0.16);
+    }
+
+    /* Left cinematic stage title (Weather / Finale / Welcome) */
+    #stage-title {
+      position: fixed;
+      left: clamp(28px, 6.5vw, 110px);
+      top: 50%;
+      transform: translateY(-54%);
+      z-index: 18;
+      pointer-events: none;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.9s ease, transform 0.9s ease;
+      max-width: 40vw;
+    }
+
+    #stage-title.visible {
+      opacity: 1;
+      transform: translateY(-50%);
+    }
+
+    .title-en {
+      font-family: "Snell Roundhand", "Georgia", "Times New Roman", serif;
+      font-style: italic;
+      font-size: clamp(22px, 2.8vw, 40px);
+      color: #f6e2a8;
+      text-shadow: 0 0 22px rgba(255, 212, 120, 0.55);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+
+    .title-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 14px;
+      width: clamp(140px, 18vw, 250px);
+      color: #ffe294;
+      font-size: 14px;
+    }
+
+    .title-divider::before,
+    .title-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 224, 148, 0.7), transparent);
+    }
+
+    .title-cn {
+      font-family: "Songti SC", "STSong", "SimSun", "Noto Serif SC", Georgia, serif;
+      font-size: clamp(34px, 4.6vw, 68px);
+      font-weight: 600;
+      color: #fffaf0;
+      letter-spacing: 4px;
+      text-shadow: 0 4px 28px rgba(255, 206, 115, 0.45), 0 0 12px rgba(255, 245, 220, 0.35);
+      line-height: 1.18;
+    }
+
+    .title-sub {
+      margin-top: 14px;
+      font-size: clamp(13px, 1.25vw, 17px);
+      color: rgba(246, 232, 200, 0.82);
+      letter-spacing: 1.4px;
+      line-height: 1.6;
+    }
+
+    .title-roster {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      max-width: 34vw;
+    }
+
+    .roster-chip {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #fff2cc;
+      background: rgba(255, 210, 115, 0.14);
+      border: 1px solid rgba(255, 220, 140, 0.35);
+      text-shadow: 0 0 8px rgba(255, 210, 110, 0.5);
+    }
+
+    /* Left-side Sound Wave Equalizer (for Merry Christmas Light Pillar Surge!) */
+    #wave-panel {
+      position: fixed;
+      left: clamp(24px, 5vw, 72px);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #wave-panel.visible {
+      opacity: 1;
+    }
+
+    .wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 68px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: rgba(12, 16, 30, 0.52);
+      border: 1px solid rgba(255, 218, 130, 0.28);
+      backdrop-filter: blur(8px);
+    }
+
+    .wave-bars span {
+      display: block;
+      width: 4px;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(to top, #ffb838, #fff0b3);
+      box-shadow: 0 0 10px rgba(255, 212, 110, 0.65);
+      transition: height 0.06s linear;
+    }
+
+    .wave-label {
+      font-size: 13px;
+      color: #ffe8b0;
+      letter-spacing: 0.8px;
+      text-align: center;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .pillar-progress-wrap {
+      width: 148px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+      border: 1px solid rgba(255, 224, 145, 0.25);
+    }
+
+    #pillar-bar {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffae34, #ffe793, #ffffff);
+      box-shadow: 0 0 14px rgba(255, 220, 120, 0.9);
+      transition: width 0.08s linear;
+    }
+
+    /* 3D Student Greeting Card Overlay (for "I am xxx" -> Name turns into Star!) */
+    #card-stage {
+      position: fixed;
+      left: clamp(32px, 11vw, 175px);
+      top: 50%;
+      transform: translateY(-50%);
+      perspective: 1100px;
+      z-index: 28;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.45s ease;
+    }
+
+    #card-stage.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .holiday-card {
+      width: clamp(190px, 18vw, 248px);
+      height: clamp(265px, 25vw, 342px);
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateY(0deg) scale(0.82);
+      transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+    }
+
+    .holiday-card.enter {
+      transform: rotateY(0deg) scale(1);
+    }
+
+    .holiday-card.flipped {
+      transform: rotateY(180deg) scale(1);
+    }
+
+    .holiday-card.vanish {
+      transform: rotateY(180deg) scale(0.35) translateY(-40px);
+      opacity: 0;
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6), 0 0 36px rgba(255, 206, 112, 0.28);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 22px 18px;
+    }
+
+    /* Card Front: Festive Crimson + Golden Snowflake (matches video!) */
+    .card-front {
+      background: linear-gradient(165deg, #b81d2a 0%, #8f111c 62%, #680b14 100%);
+      border: 2px solid rgba(255, 224, 152, 0.6);
+    }
+
+    .card-front::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 22%;
+      background: radial-gradient(ellipse at 50% 100%, #ffffff 0%, #dceaf5 70%, transparent 72%);
+      opacity: 0.92;
+    }
+
+    .card-flake {
+      font-size: 86px;
+      line-height: 1;
+      color: #ffe9a8;
+      text-shadow: 0 0 24px rgba(255, 215, 110, 0.9), 0 4px 12px rgba(0, 0, 0, 0.35);
+      margin-top: 38px;
+      animation: spinSlow 9s linear infinite;
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .card-front-sub {
+      position: relative;
+      z-index: 2;
+      font-size: 12px;
+      color: #7c1822;
+      font-weight: 600;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    /* Card Back: Cream White Festive Card with Golden Star & Student Name! */
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(180deg, #fffdf8 0%, #f7f1e3 74%, #dbeaf5 100%);
+      border: 2px solid rgba(232, 188, 92, 0.78);
+      color: #7b1420;
+    }
+
+    .card-back-header {
+      font-family: "Snell Roundhand", "Georgia", serif;
+      font-style: italic;
+      font-size: 20px;
+      color: #9e222b;
+      margin-top: 4px;
+    }
+
+    .card-gold-star {
+      font-size: 54px;
+      color: #f4b732;
+      text-shadow: 0 0 22px rgba(255, 198, 56, 0.9), 0 2px 6px rgba(156, 98, 12, 0.45);
+      animation: starBeat 1.2s ease-in-out infinite;
+    }
+
+    @keyframes starBeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+
+    .card-student-name {
+      font-family: "Georgia", "Songti SC", "Microsoft YaHei", serif;
+      font-size: clamp(26px, 2.6vw, 36px);
+      font-weight: 700;
+      color: #981826;
+      text-align: center;
+      word-break: break-word;
+      line-height: 1.15;
+      padding: 0 6px;
+    }
+
+    .card-year-tag {
+      font-size: 12px;
+      color: #8c6b3f;
+      letter-spacing: 2px;
+    }
+
+    .card-village {
+      width: 100%;
+      text-align: center;
+      font-size: 15px;
+      letter-spacing: 3px;
+      color: #365a44;
+      opacity: 0.85;
+    }
+
+    /* Top center live recognition & prompt banner */
+    #top-status {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      z-index: 32;
+      pointer-events: none;
+    }
+
+    #live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(10, 14, 28, 0.72);
+      border: 1px solid rgba(255, 224, 150, 0.34);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 13px;
+      color: #fff3d6;
+      box-shadow: 0 4px 22px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.35s ease;
+    }
+
+    #live-pill.ui-hidden {
+      opacity: 0;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #9aa7bd;
+    }
+
+    .status-dot.listening {
+      background: #3cf2b2;
+      box-shadow: 0 0 12px #3cf2b2;
+      animation: pulseDot 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.45); opacity: 0.55; }
+    }
+
+    #heard-text {
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: rgba(255, 214, 120, 0.16);
+      border: 1px solid rgba(255, 220, 140, 0.35);
+      font-size: 13px;
+      color: #ffe8a6;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      max-width: 72vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #heard-text.show {
+      opacity: 1;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 9px 20px;
+      border-radius: 12px;
+      background: rgba(12, 18, 34, 0.9);
+      border: 1px solid rgba(255, 220, 145, 0.42);
+      backdrop-filter: blur(10px);
+      color: #fff4d9;
+      font-size: 13px;
+      max-width: 84vw;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Subtitle Caption (like the video's clean bottom prompt!) */
+    #bottom-caption {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      font-size: clamp(14px, 1.35vw, 18px);
+      color: rgba(255, 241, 206, 0.9);
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85), 0 0 18px rgba(255, 208, 110, 0.35);
+      letter-spacing: 1.5px;
+      z-index: 24;
+      pointer-events: none;
+      text-align: center;
+      transition: opacity 0.4s ease, bottom 0.35s ease;
+      white-space: nowrap;
+    }
+
+    #bottom-caption.finale-pos {
+      bottom: 28px;
+    }
+
+    /* Student Name Quick-Add / Roll-Call Popover Panel */
+    #rollcall-panel {
+      position: fixed;
+      right: 18px;
+      bottom: 78px;
+      width: 284px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(10, 15, 28, 0.86);
+      border: 1px solid rgba(255, 218, 138, 0.35);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.58);
+      z-index: 45;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #rollcall-panel.visible {
+      display: flex;
+    }
+
+    .rc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffe6a8;
+    }
+
+    .rc-desc {
+      font-size: 11.5px;
+      color: rgba(235, 224, 200, 0.78);
+      line-height: 1.45;
+    }
+
+    .rc-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .rc-input-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 220, 145, 0.35);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .rc-input-row input:focus {
+      border-color: #ffd778;
+      background: rgba(255, 255, 255, 0.13);
+    }
+
+    .rc-list {
+      max-height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .rc-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 206, 102, 0.18);
+      border: 1px solid rgba(255, 218, 130, 0.35);
+      font-size: 11.5px;
+      color: #fff1cc;
+    }
+
+    .rc-tag button {
+      border: none;
+      background: transparent;
+      color: rgba(255, 224, 165, 0.75);
+      cursor: pointer;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .rc-tag button:hover {
+      color: #ff7b7b;
+    }
+
+    /* Weather Quick Drawer */
+    #weather-drawer {
+      position: fixed;
+      left: 50%;
+      bottom: 78px;
+      transform: translateX(-50%);
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      background: rgba(10, 15, 28, 0.86);
+      border: 1px solid rgba(255, 220, 145, 0.32);
+      backdrop-filter: blur(14px);
+      z-index: 45;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 92vw;
+    }
+
+    #weather-drawer.visible {
+      display: flex;
+    }
+
+    /* Bottom Teacher Control Dock */
+    #dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 16px;
+      background: rgba(8, 12, 24, 0.72);
+      border: 1px solid rgba(255, 222, 148, 0.24);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      z-index: 40;
+      max-width: 96vw;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #dock.ui-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(20px);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 224, 154, 0.22);
+      background: rgba(28, 34, 54, 0.62);
+      color: #fff4db;
+      font-size: 12.5px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.14s ease, box-shadow 0.2s ease;
+    }
+
+    .btn:hover {
+      background: rgba(52, 60, 88, 0.78);
+      border-color: rgba(255, 226, 152, 0.55);
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn.active {
+      background: linear-gradient(135deg, rgba(224, 156, 46, 0.45), rgba(145, 86, 20, 0.55));
+      border-color: rgba(255, 224, 130, 0.85);
+      color: #fffaf0;
+      box-shadow: 0 0 16px rgba(255, 198, 92, 0.32);
+    }
+
+    .btn.green-on {
+      background: linear-gradient(135deg, rgba(28, 148, 110, 0.52), rgba(18, 92, 74, 0.6));
+      border-color: rgba(88, 245, 192, 0.78);
+      color: #dcfff3;
+      box-shadow: 0 0 16px rgba(64, 232, 178, 0.26);
+    }
+
+    .btn.finale-btn {
+      background: linear-gradient(135deg, rgba(212, 62, 72, 0.55), rgba(196, 132, 34, 0.58));
+      border-color: rgba(255, 218, 132, 0.75);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 224, 154, 0.18);
+      margin: 0 2px;
+    }
+
+    @media (max-width: 820px) {
+      .dock-sep { display: none; }
+      #stage-title { left: 16px; max-width: 55vw; }
+      #bottom-caption { bottom: 112px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <video id="cam-video" autoplay playsinline muted></video>
+
+  <!-- Camera Hand-Gesture PIP -->
+  <div id="cam-pip">
+    <canvas id="cam-canvas" width="160" height="120"></canvas>
+    <div id="cam-status">🖐️ 正在校准手势…</div>
+  </div>
+
+  <!-- Top Live Status -->
+  <div id="top-status">
+    <div id="live-pill">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-label">点击下方「开启声控」即可说 Merry Christmas / 气候词 / I am 名字</span>
+    </div>
+    <div id="heard-text"></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <!-- Left Cinematic Stage Title -->
+  <div id="stage-title" class="visible">
+    <div class="title-en" id="t-en">Christmas Eve</div>
+    <div class="title-divider"><span>✦</span></div>
+    <div class="title-cn" id="t-cn">班级圣诞树</div>
+    <div class="title-sub" id="t-sub">张开手散星 · 喊 Merry Christmas 冲顶 · I am 名字挂星</div>
+    <div class="title-roster" id="t-roster"></div>
+  </div>
+
+  <!-- Left Soundwave Pillar Surge Meter -->
+  <div id="wave-panel">
+    <div class="wave-bars" id="wave-bars">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span>
+    </div>
+    <div class="pillar-progress-wrap"><div id="pillar-bar"></div></div>
+    <div class="wave-label" id="wave-label">全班一起大声喊 "Merry Christmas!"</div>
+  </div>
+
+  <!-- Student Name 3D Holiday Card -->
+  <div id="card-stage">
+    <div class="holiday-card" id="holiday-card">
+      <div class="card-face card-front">
+        <div class="card-flake">❄</div>
+        <div class="card-front-sub">★ 星光正在生成 ★</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-back-header">Merry Christmas</div>
+        <div class="card-gold-star">★</div>
+        <div class="card-student-name" id="card-name">John</div>
+        <div class="card-year-tag">✦ MY STAR ON THE TREE ✦</div>
+        <div class="card-village">🌲 🏠 🌲 ⛄ 🌲</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom-caption">点击下方按钮或开启声控，和全班一起点亮圣诞树</div>
+
+  <!-- Weather Quick Picker -->
+  <div id="weather-drawer">
+    <button class="btn" data-weather="snow">❄️ Snow 下雪</button>
+    <button class="btn" data-weather="blizzard">🌨️ Blizzard 暴风雪</button>
+    <button class="btn" data-weather="stars">✨ Stars 满天星</button>
+    <button class="btn" data-weather="aurora">🌌 Northern Lights 极光</button>
+    <button class="btn" data-weather="fireworks">🎆 Fireworks 烟花</button>
+    <button class="btn" data-weather="rain">🌧️ Rain 雨夜</button>
+  </div>
+
+  <!-- Roll-Call / Name Star Panel -->
+  <div id="rollcall-panel">
+    <div class="rc-head">
+      <span>⭐ 点名挂星（已挂 <b id="rc-count">0</b> 颗）</span>
+      <button class="btn" id="rc-close" style="padding:3px 8px;font-size:11px;">收起</button>
+    </div>
+    <div class="rc-desc">
+      开启声控后，每位同学依次说 <b>"I am + 名字"</b>（或 "My name is ..." / "我是..."），系统会自动识别名字、弹出贺卡并化作金星飞挂到树上！
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+      <button class="btn" id="rc-direct" style="font-size:11.5px;padding:5px 9px;width:100%;justify-content:center;" title="开启后，小朋友不用说 I am，直接喊自己名字也能立刻挂星">🎯 直接喊名字模式：关</button>
+    </div>
+    <div class="rc-input-row">
+      <input type="text" id="rc-input" placeholder="输入学生名字，如 Lily / 小明" maxlength="24" />
+      <button class="btn active" id="rc-add">挂星</button>
+    </div>
+    <div class="rc-list" id="rc-list"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+      <button class="btn" id="rc-demo" style="font-size:11.5px;padding:5px 9px;">✨ 演示挂星</button>
+      <button class="btn" id="rc-lang" style="font-size:11.5px;padding:5px 9px;">🌐 识别：英文</button>
+      <button class="btn" id="rc-clear" style="font-size:11.5px;padding:5px 9px;">清空</button>
+    </div>
+  </div>
+
+  <!-- Bottom Teacher Dock -->
+  <div id="dock">
+    <button class="btn" id="btn-voice" title="开启麦克风声控（支持 Merry Christmas / 气候口令 / I am 名字）">🎤 声控：关</button>
+    <button class="btn" id="btn-lang" title="切换语音识别语言：英文(en-US) / 中文(zh-CN)">🌐 英文</button>
+    <button class="btn" id="btn-cam" title="开启摄像头识别张手散星/捏合成树">✋ 摄像头手势</button>
+    <button class="btn" id="btn-scatter" title="手动切换：张开散成星光 ↔ 聚拢合成圣诞树 (O)">🖐️ 张开散星</button>
+    <div class="dock-sep"></div>
+    <button class="btn" id="btn-surge" title="进入声浪光柱冲顶环节：大声喊 Merry Christmas 让光柱冲顶成树 (Space)">⚡ 喊出圣诞</button>
+    <button class="btn" id="btn-weather" title="切换气候背景（语音也可直接说 Snow / Blizzard / Stars / Northern Lights / Fireworks）">🌤️ 气候背景</button>
+    <button class="btn" id="btn-rollcall" title="语音点名：学生说 I am xxx，名字化作金星飞挂到树上">⭐ 点名挂星 (0)</button>
+    <button class="btn finale-btn" id="btn-finale" title="切换到视频结尾金色圣诞树 + 烟花祝福大片效果 (E)">🎆 最终效果</button>
+    <div class="dock-sep"></div>
+    <button class="btn active" id="btn-sound" title="开关魔法音效">🎵</button>
+    <button class="btn" id="btn-full" title="全屏演示 (F)">⛶</button>
+    <button class="btn" id="btn-hide" title="隐藏工具栏 (按 H 键随时恢复)">👁️</button>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // =========================================================================
+    // 1. Canvas Setup & HiDPI
+    // =========================================================================
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(W * DPR);
+      canvas.height = Math.floor(H * DPR);
+      canvas.style.width = W + 'px';
+      canvas.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      updateTreeLayout();
+    }
+
+    // =========================================================================
+    // 2. Pre-rendered Luminous Sprites (Luxury Champagne-Gold & Evergreen Palette)
+    // =========================================================================
+    function makeSprite(size, drawFn) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      drawFn(c.getContext('2d'), size);
+      return c;
+    }
+
+    const SPRITES = {
+      // Rich pine evergreen glow
+      pineDeep: makeSprite(48, (g, s) => {
+        const r = s / 2;
+        const gr = g.createRadialGradient(r, r, 0, r, r, r);
+        gr.addColorStop(0.0, 'rgba(92, 168, 96, 0.92)');
+        gr.addColorStop(0.38, 'rgba(42, 108, 56, 0.72)');
+        gr.addColorStop(0.75, 'rgba(18, 54, 28, 0.25)');
+        gr.addColorStop(1.0, 'rgba(10, 30, 16, 0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, s, s);
+      }),
+      // Warm champagne gold fairy light
+      goldLight: makeSprite(64, (g, s) => {
+        const r = s / 2;
+        const gr = g.createRadialGradient(r, r, 0, r, r, r);
+        gr.addColorStop(0.0, 'rgba(255, 254, 240, 1.0)');
+        gr.addColorStop(0.18, 'rgba(255, 232, 152, 0.92)');
+        gr.addColorStop(0.45, 'rgba(255, 186, 66, 0.36)');
+        gr.addColorStop(1.0, 'rgba(255, 145, 20, 0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, s, s);
+      }),
+      // Pure warm white starlight
+      warmWhite: makeSprite(64, (g, s) => {
+        const r = s / 2;
+        const gr = g.createRadialGradient(r, r, 0, r, r, r);
+        gr.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        gr.addColorStop(0.24, 'rgba(255, 244, 214, 0.85)');
+        gr.addColorStop(0.55, 'rgba(255, 212, 130, 0.24)');
+        gr.addColorStop(1.0, 'rgba(255, 180, 80, 0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, s, s);
+      }),
+      // Metallic gold bauble
+      goldBauble: makeSprite(80, (g, s) => {
+        const r = s / 2;
+        const halo = g.createRadialGradient(r, r, 0, r, r, r);
+        halo.addColorStop(0.0, 'rgba(255, 224, 130, 0.85)');
+        halo.addColorStop(0.5, 'rgba(255, 182, 58, 0.32)');
+        halo.addColorStop(1.0, 'rgba(255, 150, 20, 0)');
+        g.fillStyle = halo;
+        g.fillRect(0, 0, s, s);
+        const ball = g.createRadialGradient(r - 5, r - 5, 2, r, r, r * 0.44);
+        ball.addColorStop(0.0, '#fffdf0');
+        ball.addColorStop(0.35, '#ffdf78');
+        ball.addColorStop(0.85, '#c88318');
+        ball.addColorStop(1.0, '#784608');
+        g.fillStyle = ball;
+        g.beginPath();
+        g.arc(r, r, r * 0.43, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Glossy ruby red bauble
+      redBauble: makeSprite(80, (g, s) => {
+        const r = s / 2;
+        const halo = g.createRadialGradient(r, r, 0, r, r, r);
+        halo.addColorStop(0.0, 'rgba(255, 95, 95, 0.72)');
+        halo.addColorStop(0.5, 'rgba(220, 32, 48, 0.26)');
+        halo.addColorStop(1.0, 'rgba(180, 10, 24, 0)');
+        g.fillStyle = halo;
+        g.fillRect(0, 0, s, s);
+        const ball = g.createRadialGradient(r - 5, r - 5, 2, r, r, r * 0.43);
+        ball.addColorStop(0.0, '#ffd6d6');
+        ball.addColorStop(0.28, '#ee3242');
+        ball.addColorStop(0.82, '#9a0c1a');
+        ball.addColorStop(1.0, '#54040c');
+        g.fillStyle = ball;
+        g.beginPath();
+        g.arc(r, r, r * 0.42, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Champagne pearl bauble
+      pearlBauble: makeSprite(80, (g, s) => {
+        const r = s / 2;
+        const halo = g.createRadialGradient(r, r, 0, r, r, r);
+        halo.addColorStop(0.0, 'rgba(255, 248, 228, 0.85)');
+        halo.addColorStop(0.52, 'rgba(255, 232, 185, 0.28)');
+        halo.addColorStop(1.0, 'rgba(255, 210, 140, 0)');
+        g.fillStyle = halo;
+        g.fillRect(0, 0, s, s);
+        const ball = g.createRadialGradient(r - 4, r - 4, 2, r, r, r * 0.40);
+        ball.addColorStop(0.0, '#ffffff');
+        ball.addColorStop(0.45, '#f6e7c6');
+        ball.addColorStop(1.0, '#bba072');
+        g.fillStyle = ball;
+        g.beginPath();
+        g.arc(r, r, r * 0.39, 0, Math.PI * 2);
+        g.fill();
+      }),
+      // Crisp 4-point star sparkle
+      sparkle: makeSprite(64, (g, s) => {
+        const r = s / 2;
+        const gr = g.createRadialGradient(r, r, 0, r, r, r * 0.6);
+        gr.addColorStop(0, 'rgba(255, 255, 245, 1)');
+        gr.addColorStop(0.4, 'rgba(255, 224, 130, 0.48)');
+        gr.addColorStop(1, 'rgba(255, 180, 60, 0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, s, s);
+        g.save();
+        g.translate(r, r);
+        for (let i = 0; i < 2; i++) {
+          g.rotate(Math.PI / 2);
+          const lg = g.createLinearGradient(-r, 0, r, 0);
+          lg.addColorStop(0, 'rgba(255,255,255,0)');
+          lg.addColorStop(0.5, 'rgba(255,252,230,0.96)');
+          lg.addColorStop(1, 'rgba(255,255,255,0)');
+          g.fillStyle = lg;
+          g.beginPath();
+          g.ellipse(0, 0, r * 0.9, 1.6, 0, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }),
+      // Cool snow dot
+      snowDot: makeSprite(48, (g, s) => {
+        const r = s / 2;
+        const gr = g.createRadialGradient(r, r, 0, r, r, r);
+        gr.addColorStop(0, 'rgba(255,255,255,0.98)');
+        gr.addColorStop(0.42, 'rgba(224,242,255,0.62)');
+        gr.addColorStop(1, 'rgba(180,220,255,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, 0, s, s);
+      })
+    };
+
+    // =========================================================================
+    // 3. Global State & Mode Machine
+    // =========================================================================
+    const STATE = {
+      time: 0,
+      weather: 'snow',        // 'snow' | 'blizzard' | 'stars' | 'aurora' | 'fireworks' | 'rain'
+      finaleMode: false,      // Final luxury golden showcase (vid_final.jpg!)
+      rollCallOpen: false,
+      surgeMode: false,       // Active "Merry Christmas!" light pillar charge state
+      pillarLevel: 0,         // 0..1 current light pillar surge height
+      pillarTarget: 0,
+      pillarFlash: 0,         // 0..1 starburst explosion when pillar hits top!
+      treeForm: 1.0,          // 0 (waiting/scattered before surge) .. 1 (formed)
+      targetTreeForm: 1.0,
+      scatter: 0,             // 0 (gathered tree) .. 1 (hand-opened starlight galaxy!)
+      targetScatter: 0,
+      treeOffsetX: 0.14,      // normalized offset from center (positive = right side like video!)
+      targetTreeOffsetX: 0.14,
+      rotY: 0,
+      rotVel: 0.24,
+      tilt: 0.12,
+      targetTilt: 0.12,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      soundEnabled: true,
+      uiHidden: false,
+      audioLevel: 0,          // 0..1 smoothed mic volume
+      handSkeletonOpenness: -1 // -1 = hidden, 0..1 = visible hand skeleton indicator on left!
+    };
+
+    let TREE = {
+      cx: 0, baseY: 0, topY: 0, height: 0, baseR: 0, focal: 820, horizonY: 0
+    };
+
+    function updateTreeLayout() {
+      const minDim = Math.min(W, H);
+      TREE.horizonY = H * 0.78;
+      TREE.baseY = H * 0.84;
+      TREE.height = Math.min(H * 0.68, W * 0.64);
+      TREE.topY = TREE.baseY - TREE.height;
+      TREE.baseR = TREE.height * 0.44;
+      TREE.focal = Math.max(720, minDim * 1.15);
+      TREE.cx = W * (0.5 + STATE.treeOffsetX);
+    }
+
+    // =========================================================================
+    // 4. Entities: Tree Particles, Baubles, Student Name Stars, Weather & Fireworks
+    // =========================================================================
+    let treeParticles = [];
+    let ornaments = [];
+    let studentStars = [];   // Permanent hanging name stars on the tree!
+    let flyingStars = [];    // Active card -> tree flying comet animations!
+    let skyStars = [];
+    let meteors = [];
+    let snowParticles = [];
+    let rainDrops = [];
+    let fireworks = [];
+    let fwSparks = [];
+    let pillarSparks = [];
+    let burstSparks = [];
+
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function initSceneData() {
+      const rand = seededRandom(20261226);
+
+      // 4,200 lush evergreen + champagne-gold particles
+      treeParticles = [];
+      for (let i = 0; i < 4200; i++) {
+        const u = rand();
+        const h = 1 - Math.pow(1 - u, 0.64);
+        const tier = 1 + 0.13 * Math.sin(h * Math.PI * 16);
+        const maxR = Math.pow(1 - h, 0.88) * tier;
+        const angle = rand() * Math.PI * 2;
+        const rad = maxR * (0.35 + Math.pow(rand(), 0.52) * 0.68);
+
+        // Precompute a gorgeous 3D galaxy scatter position for "open hand -> scatter starlight!"
+        const sTheta = rand() * Math.PI * 2;
+        const sPhi = Math.acos(2 * rand() - 1);
+        const sDist = 1.45 + rand() * 3.1;
+        const sx = Math.sin(sPhi) * Math.cos(sTheta) * sDist * 1.35;
+        const sy = 0.5 + Math.cos(sPhi) * sDist * 0.52;
+        const sz = Math.sin(sPhi) * Math.sin(sTheta) * sDist;
+
+        const roll = rand();
+        let kind = 'pine';
+        if (roll < 0.42) kind = 'pine';
+        else if (roll < 0.78) kind = 'gold';
+        else if (roll < 0.94) kind = 'white';
+        else kind = 'sparkle';
+
+        treeParticles.push({
+          h, r: rad, angle,
+          sx, sy, sz,
+          kind,
+          size: kind === 'pine' ? (7 + rand() * 9.5)
+              : kind === 'sparkle' ? (6 + rand() * 8)
+              : (3.2 + rand() * 7.2),
+          alpha: kind === 'pine' ? (0.48 + rand() * 0.36) : (0.42 + rand() * 0.55),
+          phase: rand() * Math.PI * 2,
+          speed: 1.3 + rand() * 3.5
+        });
+      }
+
+      // 62 Luxury Ornaments (Gold baubles, Ruby red baubles, Champagne pearls)
+      ornaments = [];
+      for (let i = 0; i < 62; i++) {
+        const h = 0.05 + (i / 62) * 0.86 + (rand() - 0.5) * 0.02;
+        const tier = 1 + 0.10 * Math.sin(h * Math.PI * 16);
+        const maxR = Math.pow(1 - h, 0.88) * tier;
+        const angle = i * 2.39996 + (rand() - 0.5) * 0.3;
+        const r = maxR * (0.86 + rand() * 0.14);
+
+        const sTheta = rand() * Math.PI * 2;
+        const sDist = 1.6 + rand() * 2.6;
+        const roll = rand();
+        const type = roll < 0.48 ? 'goldBauble' : (roll < 0.78 ? 'redBauble' : 'pearlBauble');
+
+        ornaments.push({
+          h, r, angle, type,
+          sx: Math.cos(sTheta) * sDist * 1.4,
+          sy: 0.15 + rand() * 0.85,
+          sz: Math.sin(sTheta) * sDist,
+          size: 16 + rand() * 14,
+          phase: rand() * Math.PI * 2
+        });
+      }
+
+      // Sky Stars
+      skyStars = [];
+      for (let i = 0; i < 280; i++) {
+        skyStars.push({
+          nx: rand(),
+          ny: rand() * 0.80,
+          size: 0.6 + rand() * 2.0,
+          phase: rand() * Math.PI * 2,
+          speed: 0.8 + rand() * 2.6,
+          tint: rand() > 0.45 ? '#fff3d4' : (rand() > 0.5 ? '#ffffff' : '#bfe2ff')
+        });
+      }
+
+      // Snowflakes (shared by Snow & Blizzard)
+      snowParticles = [];
+      for (let i = 0; i < 260; i++) {
+        snowParticles.push({
+          nx: rand(),
+          ny: rand(),
+          size: 1.0 + rand() * 3.4,
+          speed: 0.04 + rand() * 0.09,
+          phase: rand() * Math.PI * 2,
+          alpha: 0.28 + rand() * 0.68
+        });
+      }
+
+      // Rain drops (for Rain weather)
+      rainDrops = [];
+      for (let i = 0; i < 160; i++) {
+        rainDrops.push({
+          nx: rand(),
+          ny: rand(),
+          len: 12 + rand() * 22,
+          speed: 0.65 + rand() * 0.55,
+          alpha: 0.18 + rand() * 0.35
+        });
+      }
+    }
+
+    // 3D Projection
+    function project3D(nx, nh, nz) {
+      const x0 = nx * TREE.baseR;
+      const z0 = nz * TREE.baseR;
+      const y0 = (0.5 - nh) * TREE.height;
+
+      const cosY = Math.cos(STATE.rotY);
+      const sinY = Math.sin(STATE.rotY);
+      const rx = x0 * cosY - z0 * sinY;
+      const rz = x0 * sinY + z0 * cosY;
+
+      const cosX = Math.cos(STATE.tilt);
+      const sinX = Math.sin(STATE.tilt);
+      const ry = y0 * cosX - rz * sinX;
+      const rz2 = y0 * sinX + rz * cosX;
+
+      const scale = TREE.focal / Math.max(130, TREE.focal + rz2);
+      const midY = TREE.baseY - TREE.height * 0.5;
+      return {
+        x: TREE.cx + rx * scale,
+        y: midY + ry * scale,
+        z: rz2,
+        scale
+      };
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function easeOutCubic(t) { return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }
+
+    function spawnBurst(nx, nh, nz, count, power, warm = true) {
+      for (let i = 0; i < count; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const sp = (0.3 + Math.random() * 1.1) * power;
+        burstSparks.push({
+          x: nx, y: nh, z: nz,
+          vx: Math.sin(phi) * Math.cos(theta) * sp,
+          vy: Math.cos(phi) * sp * 0.72,
+          vz: Math.sin(phi) * Math.sin(theta) * sp,
+          life: 0,
+          maxLife: 0.75 + Math.random() * 0.95,
+          size: 6 + Math.random() * 11,
+          sprite: warm ? (Math.random() > 0.35 ? 'goldLight' : 'sparkle') : 'warmWhite'
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. Web Audio Synthesized Magical SFX (100% Offline)
+    // =========================================================================
+    const SFX = (() => {
+      let ac = null;
+      let timers = [];
+
+      function getAC() {
+        if (!ac) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ac = new AC();
+        }
+        if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+        return ac;
+      }
+
+      function bell(freq, when, dur, peak = 0.06, type = 'sine') {
+        const a = getAC();
+        if (!a || !STATE.soundEnabled) return;
+        const o1 = a.createOscillator();
+        const o2 = a.createOscillator();
+        const g = a.createGain();
+        const g2 = a.createGain();
+        o1.type = type;
+        o1.frequency.setValueAtTime(freq, when);
+        o2.type = 'triangle';
+        o2.frequency.setValueAtTime(freq * 2, when);
+        g2.gain.value = 0.2;
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(peak, when + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        o1.connect(g);
+        o2.connect(g2);
+        g2.connect(g);
+        g.connect(a.destination);
+        o1.start(when);
+        o2.start(when);
+        o1.stop(when + dur + 0.04);
+        o2.stop(when + dur + 0.04);
+      }
+
+      function stopAll() {
+        timers.forEach(clearTimeout);
+        timers = [];
+      }
+
+      function playShimmer(up = true) {
+        const a = getAC();
+        if (!a || !STATE.soundEnabled) return;
+        const notes = up ? [523, 659, 784, 1046, 1318] : [1318, 1046, 784, 659, 523];
+        const t = a.currentTime + 0.02;
+        notes.forEach((f, i) => bell(f, t + i * 0.065, 1.1, 0.045));
+      }
+
+      function playStarHang() {
+        const a = getAC();
+        if (!a || !STATE.soundEnabled) return;
+        const t = a.currentTime + 0.02;
+        [659.25, 880, 1046.5, 1318.5, 1760].forEach((f, i) => bell(f, t + i * 0.07, 1.4, 0.06));
+      }
+
+      function playPillarSummit() {
+        const a = getAC();
+        if (!a || !STATE.soundEnabled) return;
+        const t = a.currentTime + 0.02;
+        [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98, 2093].forEach((f, i) => {
+          bell(f, t + i * 0.05, 2.4, 0.075);
+        });
+      }
+
+      function playFinaleMelody() {
+        const a = getAC();
+        if (!a || !STATE.soundEnabled) return;
+        stopAll();
+        const melody = [
+          [392.00, 0.00, 0.36], [523.25, 0.38, 0.36], [523.25, 0.76, 0.22],
+          [587.33, 0.98, 0.22], [523.25, 1.20, 0.22], [493.88, 1.42, 0.22],
+          [440.00, 1.66, 0.38], [440.00, 2.06, 0.38], [440.00, 2.46, 0.36],
+          [587.33, 2.84, 0.36], [587.33, 3.22, 0.22], [659.25, 3.44, 0.22],
+          [587.33, 3.66, 0.22], [523.25, 3.88, 0.22], [493.88, 4.12, 0.38],
+          [392.00, 4.52, 0.42], [392.00, 4.94, 0.36], [659.25, 5.32, 0.36],
+          [659.25, 5.70, 0.22], [698.46, 5.92, 0.22], [659.25, 6.14, 0.22],
+          [587.33, 6.36, 0.22], [523.25, 6.60, 0.40], [440.00, 7.02, 0.42],
+          [392.00, 7.46, 0.22], [392.00, 7.68, 0.22], [440.00, 7.92, 0.36],
+          [587.33, 8.30, 0.36], [493.88, 8.68, 0.38], [523.25, 9.10, 1.40]
+        ];
+        const t = a.currentTime + 0.08;
+        melody.forEach(([f, off, dur]) => bell(f * 2, t + off, dur * 2.3, 0.048));
+      }
+
+      return { getAC, playShimmer, playStarHang, playPillarSummit, playFinaleMelody, stopAll };
+    })();
+
+    // =========================================================================
+    // 6. Weather & Background Rendering (6 Cinematic Climates!)
+    // =========================================================================
+    function drawBackground(t, dt) {
+      // Sky gradient adapts cleanly to weather & finale mode
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      if (STATE.finaleMode) {
+        sky.addColorStop(0.0, '#070403');
+        sky.addColorStop(0.55, '#120a05');
+        sky.addColorStop(0.84, '#241709');
+        sky.addColorStop(1.0, '#0d0803');
+      } else if (STATE.weather === 'aurora') {
+        sky.addColorStop(0.0, '#030813');
+        sky.addColorStop(0.55, '#071b24');
+        sky.addColorStop(0.82, '#0d2332');
+        sky.addColorStop(1.0, '#060f1a');
+      } else if (STATE.weather === 'blizzard') {
+        sky.addColorStop(0.0, '#0a0a0c');
+        sky.addColorStop(0.58, '#171512');
+        sky.addColorStop(0.84, '#2b2216');
+        sky.addColorStop(1.0, '#100c08');
+      } else if (STATE.weather === 'stars') {
+        sky.addColorStop(0.0, '#050408');
+        sky.addColorStop(0.55, '#120d0a');
+        sky.addColorStop(0.84, '#261b0e');
+        sky.addColorStop(1.0, '#0c0804');
+      } else if (STATE.weather === 'fireworks') {
+        sky.addColorStop(0.0, '#04050c');
+        sky.addColorStop(0.58, '#0c0b16');
+        sky.addColorStop(0.84, '#1b161e');
+        sky.addColorStop(1.0, '#07060b');
+      } else if (STATE.weather === 'rain') {
+        sky.addColorStop(0.0, '#030711');
+        sky.addColorStop(0.60, '#091628');
+        sky.addColorStop(0.85, '#122238');
+        sky.addColorStop(1.0, '#060c18');
+      } else {
+        // Default peaceful snowy Christmas Eve
+        sky.addColorStop(0.0, '#04070f');
+        sky.addColorStop(0.58, '#0b1220');
+        sky.addColorStop(0.82, '#1a1f2c');
+        sky.addColorStop(1.0, '#0a0c12');
+      }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stars layer (extra rich in Stars mode)
+      const starBoost = STATE.weather === 'stars' ? 1.55 : (STATE.weather === 'blizzard' ? 0.35 : 0.9);
+      ctx.save();
+      for (let i = 0; i < skyStars.length; i++) {
+        const s = skyStars[i];
+        const tw = 0.4 + 0.6 * Math.sin(t * s.speed + s.phase);
+        ctx.globalAlpha = clamp(tw * starBoost * 0.78, 0, 1);
+        ctx.fillStyle = STATE.weather === 'stars' ? '#ffefc4' : s.tint;
+        ctx.beginPath();
+        ctx.arc(s.nx * W, s.ny * H, s.size * (STATE.weather === 'stars' ? 1.25 : 1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Aurora Borealis curtains (Northern Lights mode!)
+      if (STATE.weather === 'aurora' && !STATE.finaleMode) {
+        drawAuroraBackground(t);
+      }
+
+      // Shooting stars / Milky Way glow (Stars mode!)
+      if (STATE.weather === 'stars' && !STATE.finaleMode) {
+        drawStarryNebulaAndMeteors(t, dt);
+      }
+
+      // Fireworks (Fireworks mode OR Finale mode!)
+      if (STATE.weather === 'fireworks' || STATE.finaleMode) {
+        updateAndDrawFireworks(dt, STATE.finaleMode ? 0.72 : 1.15);
+      }
+
+      // Warm stage snow/velvet floor under tree
+      drawGroundPool(t);
+    }
+
+    function drawAuroraBackground(t) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const layers = [
+        { baseY: 0.44, h: 0.34, c1: '36,245,168', c2: '44,185,245', freq: 4.0, spd: 0.42, ph: 0.2, a: 0.22 },
+        { baseY: 0.38, h: 0.32, c1: '125,255,190', c2: '150,90,255', freq: 5.4, spd: 0.35, ph: 2.3, a: 0.15 }
+      ];
+      for (const L of layers) {
+        const steps = 48;
+        for (let i = 0; i < steps; i++) {
+          const u = i / (steps - 1);
+          const x = u * W;
+          const wave = Math.sin(u * L.freq + t * L.spd + L.ph) * 34 + Math.cos(u * 8 - t * 0.5) * 14;
+          const yBot = L.baseY * H + wave;
+          const ch = L.h * H * (0.65 + 0.35 * Math.sin(u * 6.2 + t * 0.7 + L.ph));
+          const gr = ctx.createLinearGradient(x, yBot - ch, x, yBot + 40);
+          const env = Math.sin(u * Math.PI);
+          const a = L.a * env * (0.7 + 0.3 * Math.sin(u * 11 + t));
+          gr.addColorStop(0, `rgba(${L.c2}, 0)`);
+          gr.addColorStop(0.45, `rgba(${L.c2}, ${(a * 0.5).toFixed(3)})`);
+          gr.addColorStop(0.76, `rgba(${L.c1}, ${a.toFixed(3)})`);
+          gr.addColorStop(1, `rgba(${L.c1}, 0)`);
+          ctx.fillStyle = gr;
+          ctx.beginPath();
+          ctx.ellipse(x, yBot - ch * 0.42, (W / steps) * 2.4, ch * 0.55, 0.08, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+
+      // Soft snowy dark ridge behind the tree (like vid_sheet_2 #5!)
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(0, H);
+      ctx.lineTo(0, H * 0.66);
+      ctx.quadraticCurveTo(W * 0.25, H * 0.56, W * 0.52, H * 0.65);
+      ctx.quadraticCurveTo(W * 0.78, H * 0.71, W, H * 0.61);
+      ctx.lineTo(W, H);
+      ctx.closePath();
+      const hill = ctx.createLinearGradient(0, H * 0.56, 0, H);
+      hill.addColorStop(0, 'rgba(10, 32, 36, 0.75)');
+      hill.addColorStop(1, 'rgba(5, 14, 22, 0.92)');
+      ctx.fillStyle = hill;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawStarryNebulaAndMeteors(t, dt) {
+      // Soft golden galactic dust arch
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const neb = ctx.createRadialGradient(TREE.cx, TREE.topY + TREE.height * 0.3, 20, TREE.cx, H * 0.45, W * 0.55);
+      neb.addColorStop(0, 'rgba(255, 205, 105, 0.16)');
+      neb.addColorStop(0.48, 'rgba(205, 140, 58, 0.08)');
+      neb.addColorStop(1, 'rgba(40, 20, 10, 0)');
+      ctx.fillStyle = neb;
+      ctx.fillRect(0, 0, W, H);
+
+      if (Math.random() < dt * 1.45) {
+        meteors.push({
+          x: Math.random() * W * 0.85,
+          y: Math.random() * H * 0.35,
+          vx: 420 + Math.random() * 320,
+          vy: 180 + Math.random() * 140,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.45
+        });
+      }
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.life += dt;
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        if (m.life >= m.maxLife) {
+          meteors.splice(i, 1);
+          continue;
+        }
+        const a = Math.sin((m.life / m.maxLife) * Math.PI);
+        const lg = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 0.18, m.y - m.vy * 0.18);
+        lg.addColorStop(0, `rgba(255, 250, 224, ${a.toFixed(3)})`);
+        lg.addColorStop(1, 'rgba(255, 210, 110, 0)');
+        ctx.strokeStyle = lg;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(m.x, m.y);
+        ctx.lineTo(m.x - m.vx * 0.18, m.y - m.vy * 0.18);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function updateAndDrawFireworks(dt, rate) {
+      if (Math.random() < dt * rate) {
+        // Launch firework shell in left/right sky around the tree
+        const side = Math.random() > 0.45 ? (0.68 + Math.random() * 0.27) : (0.08 + Math.random() * 0.32);
+        const palettes = [
+          ['255,222,125', '255,168,62'],
+          ['255,244,205', '255,204,96'],
+          ['255,115,135', '255,212,145'],
+          ['140,226,255', '255,236,175']
+        ];
+        const pal = STATE.finaleMode ? palettes[Math.floor(Math.random() * 2)] : palettes[Math.floor(Math.random() * palettes.length)];
+        fireworks.push({
+          x: side * W,
+          y: H * 0.82,
+          vx: (Math.random() - 0.5) * 35,
+          vy: -(H * (0.48 + Math.random() * 0.25)),
+          targetY: H * (0.14 + Math.random() * 0.30),
+          pal
+        });
+      }
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (let i = fireworks.length - 1; i >= 0; i--) {
+        const fw = fireworks[i];
+        fw.x += fw.vx * dt;
+        fw.y += fw.vy * dt;
+        fw.vy += H * 0.22 * dt;
+
+        ctx.fillStyle = `rgba(${fw.pal[0]}, 0.9)`;
+        ctx.beginPath();
+        ctx.arc(fw.x, fw.y, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (fw.y <= fw.targetY || fw.vy >= -40) {
+          // Burst!
+          const count = 46 + Math.floor(Math.random() * 26);
+          for (let k = 0; k < count; k++) {
+            const ang = (k / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
+            const spd = 65 + Math.random() * 145;
+            fwSparks.push({
+              x: fw.x, y: fw.y,
+              px: fw.x, py: fw.y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              life: 0,
+              maxLife: 1.0 + Math.random() * 0.9,
+              col: k % 2 === 0 ? fw.pal[0] : fw.pal[1]
+            });
+          }
+          fireworks.splice(i, 1);
+        }
+      }
+
+      for (let i = fwSparks.length - 1; i >= 0; i--) {
+        const sp = fwSparks[i];
+        sp.px = sp.x;
+        sp.py = sp.y;
+        sp.life += dt;
+        if (sp.life >= sp.maxLife) {
+          fwSparks.splice(i, 1);
+          continue;
+        }
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.vx *= 0.965;
+        sp.vy = sp.vy * 0.965 + 75 * dt;
+
+        const frac = 1 - sp.life / sp.maxLife;
+        ctx.strokeStyle = `rgba(${sp.col}, ${(frac * 0.9).toFixed(3)})`;
+        ctx.lineWidth = 1.8 * frac + 0.5;
+        ctx.beginPath();
+        ctx.moveTo(sp.px, sp.py);
+        ctx.lineTo(sp.x, sp.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawGroundPool(t) {
+      const gx = TREE.cx;
+      const gy = TREE.baseY + 8;
+      const rx = TREE.baseR * 2.15;
+      const ry = TREE.baseR * 0.52;
+
+      const glow = ctx.createRadialGradient(gx, gy, 10, gx, gy, rx);
+      if (STATE.finaleMode || STATE.weather === 'stars' || STATE.weather === 'blizzard') {
+        glow.addColorStop(0.0, 'rgba(255, 206, 108, 0.36)');
+        glow.addColorStop(0.45, 'rgba(182, 128, 48, 0.16)');
+        glow.addColorStop(1.0, 'rgba(12, 10, 6, 0)');
+      } else if (STATE.weather === 'aurora') {
+        glow.addColorStop(0.0, 'rgba(125, 232, 205, 0.28)');
+        glow.addColorStop(0.48, 'rgba(55, 138, 138, 0.14)');
+        glow.addColorStop(1.0, 'rgba(6, 16, 22, 0)');
+      } else {
+        glow.addColorStop(0.0, 'rgba(218, 206, 186, 0.28)');
+        glow.addColorStop(0.50, 'rgba(116, 126, 148, 0.12)');
+        glow.addColorStop(1.0, 'rgba(8, 10, 16, 0)');
+      }
+
+      ctx.save();
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawForegroundWeather(t, dt) {
+      if (STATE.weather === 'snow' || STATE.weather === 'blizzard' || STATE.finaleMode) {
+        const isBlizzard = STATE.weather === 'blizzard' && !STATE.finaleMode;
+        const count = STATE.finaleMode ? 75 : (isBlizzard ? snowParticles.length : 155);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < count; i++) {
+          const f = snowParticles[i];
+          const windX = isBlizzard ? 0.58 : 0.03;
+          const speedMult = isBlizzard ? 4.8 : (STATE.finaleMode ? 0.65 : 1.0);
+          f.ny += f.speed * speedMult * dt;
+          f.nx += (windX + Math.sin(t * 0.9 + f.phase) * 0.025) * dt;
+          if (f.ny > 1.04) { f.ny = -0.04; f.nx = Math.random(); }
+          if (f.nx > 1.06) f.nx -= 1.12;
+          const x = f.nx * W;
+          const y = f.ny * H;
+          if (isBlizzard) {
+            ctx.strokeStyle = `rgba(255, 248, 232, ${(f.alpha * 0.72).toFixed(3)})`;
+            ctx.lineWidth = f.size * 0.65;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - 16 * f.size * 0.45, y - 8 * f.size * 0.45);
+            ctx.stroke();
+          } else {
+            const sz = f.size * 3.4;
+            ctx.globalAlpha = f.alpha * (STATE.finaleMode ? 0.55 : 0.85);
+            ctx.drawImage(SPRITES.snowDot, x - sz * 0.5, y - sz * 0.5, sz, sz);
+          }
+        }
+        ctx.restore();
+      } else if (STATE.weather === 'rain') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(162, 212, 255, 0.42)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < rainDrops.length; i++) {
+          const r = rainDrops[i];
+          r.ny += r.speed * dt;
+          r.nx -= 0.08 * dt;
+          if (r.ny > 1.05) { r.ny = -0.05; r.nx = Math.random() * 1.1; }
+          const x = r.nx * W;
+          const y = r.ny * H;
+          ctx.globalAlpha = r.alpha;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - 4, y + r.len);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // 7. 3D Luxury Christmas Tree + Light Pillar + Student Name Stars!
+    // =========================================================================
+    function drawFivePointStar(x, y, outerR, rot, fill, glowColor, alpha = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.globalAlpha = alpha;
+      if (glowColor) {
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = outerR * 1.3;
+      }
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      const innerR = outerR * 0.44;
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rad = i % 2 === 0 ? outerR : innerR;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCrownStar(t) {
+      const s = STATE.scatter;
+      const apex = project3D(0, 1.03 + s * 0.12, 0);
+      const formVisibility = clamp(STATE.treeForm * 1.2 - 0.15, 0.2, 1);
+      const burstBoost = 1 + STATE.pillarFlash * 1.45;
+      const r = Math.max(20, TREE.height * 0.054) * apex.scale * (1 - s * 0.35) * burstBoost;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Radiant warm golden halo (extra explosive when light pillar reaches top!)
+      const haloR = r * (3.6 + STATE.pillarFlash * 2.8);
+      const halo = ctx.createRadialGradient(apex.x, apex.y, 0, apex.x, apex.y, haloR);
+      halo.addColorStop(0.0, `rgba(255, 255, 245, ${(0.98 * formVisibility).toFixed(3)})`);
+      halo.addColorStop(0.22, `rgba(255, 224, 132, ${(0.68 * formVisibility).toFixed(3)})`);
+      halo.addColorStop(0.55, `rgba(255, 172, 54, ${(0.22 * formVisibility).toFixed(3)})`);
+      halo.addColorStop(1.0, 'rgba(255, 130, 20, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(apex.x, apex.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Pillar summit shockwave ring (matches vid_sheet_1 #8!)
+      if (STATE.pillarFlash > 0.02) {
+        const ringR = (1.15 - STATE.pillarFlash) * TREE.height * 0.36;
+        ctx.strokeStyle = `rgba(255, 236, 170, ${(STATE.pillarFlash * 0.72).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(apex.x, apex.y, Math.max(8, ringR), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Cross starburst rays
+      const pulse = 0.92 + 0.08 * Math.sin(t * 3.2);
+      for (const [ang, len, wid] of [
+        [0, r * 2.3 * pulse, r * 0.14],
+        [Math.PI / 2, r * 2.5 * pulse, r * 0.14],
+        [Math.PI / 4, r * 1.45 * pulse, r * 0.09],
+        [-Math.PI / 4, r * 1.45 * pulse, r * 0.09]
+      ]) {
+        ctx.save();
+        ctx.translate(apex.x, apex.y);
+        ctx.rotate(ang);
+        const lg = ctx.createLinearGradient(-len, 0, len, 0);
+        lg.addColorStop(0, 'rgba(255,245,205,0)');
+        lg.addColorStop(0.5, `rgba(255,252,232,${(0.95 * formVisibility).toFixed(3)})`);
+        lg.addColorStop(1, 'rgba(255,245,205,0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(-len, 0);
+        ctx.quadraticCurveTo(0, -wid, len, 0);
+        ctx.quadraticCurveTo(0, wid, -len, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      drawFivePointStar(apex.x, apex.y, r, Math.sin(t * 0.8) * 0.08, '#fff7d6', 'rgba(255,208,90,0.95)', formVisibility);
+    }
+
+    function drawLightPillar(t, dt) {
+      if (STATE.pillarLevel <= 0.01 && STATE.pillarFlash <= 0.01) return;
+      const lvl = clamp(STATE.pillarLevel, 0, 1);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      // Conical golden light column rising from base to lvl
+      const basePt = project3D(0, 0, 0);
+      const topPt = project3D(0, lvl, 0);
+      const rBot = TREE.baseR * 1.06 * basePt.scale;
+      const rTop = Math.max(14, TREE.baseR * (1 - lvl * 0.86) * topPt.scale);
+
+      const colGrad = ctx.createLinearGradient(0, basePt.y, 0, topPt.y);
+      colGrad.addColorStop(0, 'rgba(255, 200, 88, 0.22)');
+      colGrad.addColorStop(0.7, 'rgba(255, 224, 130, 0.34)');
+      colGrad.addColorStop(1, 'rgba(255, 250, 220, 0.58)');
+
+      ctx.fillStyle = colGrad;
+      ctx.beginPath();
+      ctx.moveTo(basePt.x - rBot, basePt.y);
+      ctx.lineTo(topPt.x - rTop, topPt.y);
+      ctx.lineTo(topPt.x + rTop, topPt.y);
+      ctx.lineTo(basePt.x + rBot, basePt.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bright horizontal golden energy wave ring at current pillar summit (matches vid_sheet_1 #7!)
+      ctx.strokeStyle = 'rgba(255, 248, 210, 0.92)';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = '#ffd86b';
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.ellipse(topPt.x, topPt.y, rTop, rTop * 0.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Vertical ascending sparkle streaks along the pillar
+      if (lvl > 0.04 && Math.random() < 0.85) {
+        const ang = Math.random() * Math.PI * 2;
+        const h = Math.random() * lvl;
+        const rad = Math.pow(1 - h, 0.88) * (0.75 + Math.random() * 0.35);
+        pillarSparks.push({
+          x: Math.cos(ang) * rad,
+          y: h,
+          z: Math.sin(ang) * rad,
+          vy: 0.45 + Math.random() * 0.65,
+          life: 0,
+          maxLife: 0.55 + Math.random() * 0.5
+        });
+      }
+
+      for (let i = pillarSparks.length - 1; i >= 0; i--) {
+        const sp = pillarSparks[i];
+        sp.life += dt;
+        sp.y += sp.vy * dt;
+        if (sp.life >= sp.maxLife || sp.y > 1.08) {
+          pillarSparks.splice(i, 1);
+          continue;
+        }
+        const p1 = project3D(sp.x, sp.y, sp.z);
+        const p0 = project3D(sp.x, Math.max(0, sp.y - 0.08), sp.z);
+        const a = Math.sin((sp.life / sp.maxLife) * Math.PI);
+        ctx.strokeStyle = `rgba(255, 236, 170, ${(a * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 1.6 * p1.scale;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawTree(t, dt) {
+      const s = easeOutCubic(STATE.scatter);
+      // When in surge mode before completion, upper part of tree forms as pillar climbs!
+      const formLimit = STATE.surgeMode ? Math.max(0.08, STATE.pillarLevel) : STATE.treeForm;
+      const goldenTone = STATE.finaleMode || STATE.weather === 'stars' || STATE.weather === 'blizzard';
+
+      // 1. Evergreen pine body + warm golden fairy-light particles
+      ctx.save();
+      for (let i = 0; i < treeParticles.length; i++) {
+        const pt = treeParticles[i];
+        // During pillar surge, reveal particles smoothly up to pillar height
+        const heightReveal = STATE.surgeMode
+          ? clamp((formLimit - pt.h + 0.14) / 0.16, 0.12, 1)
+          : 1;
+
+        const tx = Math.cos(pt.angle) * pt.r;
+        const ty = pt.h;
+        const tz = Math.sin(pt.angle) * pt.r;
+
+        // Swirl slightly during hand scatter transition
+        const swirl = Math.sin(s * Math.PI) * 1.15;
+        const nx = lerp(tx, pt.sx, s) + Math.cos(pt.angle + t) * swirl * 0.18;
+        const ny = lerp(ty, pt.sy, s);
+        const nz = lerp(tz, pt.sz, s) + Math.sin(pt.angle + t) * swirl * 0.18;
+
+        const p = project3D(nx, ny, nz);
+        if (p.x < -60 || p.x > W + 60 || p.y < -60 || p.y > H + 60) continue;
+
+        const tw = 0.58 + 0.42 * Math.sin(t * pt.speed + pt.phase);
+        const depthFade = clamp((p.scale - 0.56) * 1.5, 0.25, 1);
+
+        let img;
+        if (pt.kind === 'pine') {
+          ctx.globalCompositeOperation = goldenTone ? 'lighter' : 'source-over';
+          img = goldenTone ? SPRITES.goldLight : SPRITES.pineDeep;
+          ctx.globalAlpha = pt.alpha * depthFade * heightReveal * (goldenTone ? 0.28 : (1 - s * 0.65));
+        } else {
+          ctx.globalCompositeOperation = 'lighter';
+          img = pt.kind === 'gold' ? SPRITES.goldLight
+              : pt.kind === 'sparkle' ? SPRITES.sparkle : SPRITES.warmWhite;
+          ctx.globalAlpha = pt.alpha * tw * depthFade * heightReveal * (STATE.finaleMode ? 1.15 : 0.95);
+        }
+
+        const sz = pt.size * p.scale * (1 + s * 0.45);
+        ctx.drawImage(img, p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      }
+      ctx.restore();
+
+      // 2. Ornaments (depth-sorted)
+      const projOrns = [];
+      for (let i = 0; i < ornaments.length; i++) {
+        const o = ornaments[i];
+        const heightReveal = STATE.surgeMode ? clamp((formLimit - o.h + 0.1) / 0.12, 0, 1) : 1;
+        if (heightReveal <= 0.02) continue;
+        const tx = Math.cos(o.angle) * o.r;
+        const tz = Math.sin(o.angle) * o.r;
+        const p = project3D(lerp(tx, o.sx, s), lerp(o.h, o.sy, s), lerp(tz, o.sz, s));
+        projOrns.push({ o, p, heightReveal });
+      }
+      projOrns.sort((a, b) => b.p.z - a.p.z);
+
+      ctx.save();
+      for (let i = 0; i < projOrns.length; i++) {
+        const { o, p, heightReveal } = projOrns[i];
+        const tw = 0.86 + 0.14 * Math.sin(t * 2.2 + o.phase);
+        const sz = o.size * p.scale * tw * heightReveal;
+        ctx.globalAlpha = clamp((p.scale - 0.55) * 1.6, 0.4, 1) * heightReveal;
+        // In Finale mode, shift red baubles subtly warmer/gold for the iconic champagne-gold look!
+        const spriteKey = (STATE.finaleMode && o.type === 'redBauble') ? 'goldBauble' : o.type;
+        ctx.drawImage(SPRITES[spriteKey], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      }
+      ctx.restore();
+
+      // 3. Light Pillar Surge overlay
+      drawLightPillar(t, dt);
+
+      // 4. Student Name Golden Stars hanging on the tree!
+      drawStudentStars(t);
+
+      // 5. Flying Stars animating from Card -> Tree!
+      updateAndDrawFlyingStars(dt);
+
+      // 6. Radiant Crown Star
+      drawCrownStar(t);
+
+      // 7. Celebratory Burst Sparks
+      drawBurstSparks(dt);
+    }
+
+    function drawStudentStars(t) {
+      if (studentStars.length === 0) return;
+      const s = easeOutCubic(STATE.scatter);
+      const list = studentStars.map((st) => {
+        const tx = Math.cos(st.angle) * st.r;
+        const tz = Math.sin(st.angle) * st.r;
+        const p = project3D(lerp(tx, st.sx, s), lerp(st.h, st.sy, s), lerp(tz, st.sz, s));
+        return { st, p };
+      });
+      list.sort((a, b) => b.p.z - a.p.z);
+
+      for (const { st, p } of list) {
+        const isFront = p.z < TREE.baseR * 0.35;
+        const alpha = clamp((p.scale - 0.58) * 1.75, 0.35, 1);
+        const pulse = 0.92 + 0.12 * Math.sin(t * 3.1 + st.phase);
+        const r = 11.5 * p.scale * pulse;
+
+        // Warm golden halo
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha * 0.85;
+        const gSz = r * 4.4;
+        ctx.drawImage(SPRITES.goldLight, p.x - gSz * 0.5, p.y - gSz * 0.5, gSz, gSz);
+        ctx.restore();
+
+        // Crisp 5-point golden star
+        drawFivePointStar(p.x, p.y, r, Math.sin(t * 1.4 + st.phase) * 0.14, '#ffe899', 'rgba(255,204,64,0.95)', alpha);
+
+        // Glowing Student Name pill beneath the star when on front half (or scattered!)
+        if (isFront || s > 0.25) {
+          ctx.save();
+          ctx.globalAlpha = clamp(alpha * (isFront ? 0.98 : 0.65), 0, 1);
+          const fontSize = Math.max(11, Math.round(13.5 * p.scale));
+          ctx.font = `600 ${fontSize}px "Georgia", "PingFang SC", "Microsoft YaHei", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+          ctx.shadowBlur = 8;
+          ctx.fillStyle = '#fff5d6';
+          ctx.fillText(st.name, p.x, p.y + r + 3);
+          ctx.restore();
+        }
+      }
+    }
+
+    function updateAndDrawFlyingStars(dt) {
+      if (flyingStars.length === 0) return;
+      for (let i = flyingStars.length - 1; i >= 0; i--) {
+        const f = flyingStars[i];
+        f.t += dt / f.dur;
+        const target = project3D(
+          Math.cos(f.star.angle) * f.star.r,
+          f.star.h,
+          Math.sin(f.star.angle) * f.star.r
+        );
+        const u = easeOutCubic(Math.min(1, f.t));
+        // Quadratic bezier arc from card to tree spot!
+        const cx = (f.startX + target.x) * 0.5;
+        const cy = Math.min(f.startY, target.y) - H * 0.18;
+        const x = (1 - u) * (1 - u) * f.startX + 2 * (1 - u) * u * cx + u * u * target.x;
+        const y = (1 - u) * (1 - u) * f.startY + 2 * (1 - u) * u * cy + u * u * target.y;
+
+        f.trail.push({ x, y });
+        if (f.trail.length > 26) f.trail.shift();
+
+        // Draw luminous golden comet trail
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let k = 1; k < f.trail.length; k++) {
+          const frac = k / f.trail.length;
+          ctx.strokeStyle = `rgba(255, 224, 128, ${(frac * 0.85).toFixed(3)})`;
+          ctx.lineWidth = frac * 5.5;
+          ctx.beginPath();
+          ctx.moveTo(f.trail[k - 1].x, f.trail[k - 1].y);
+          ctx.lineTo(f.trail[k].x, f.trail[k].y);
+          ctx.stroke();
+        }
+        const gSz = 62;
+        ctx.drawImage(SPRITES.goldLight, x - gSz * 0.5, y - gSz * 0.5, gSz, gSz);
+        ctx.restore();
+
+        drawFivePointStar(x, y, 16 * (1 - u * 0.25), f.t * 8, '#fff2b2', 'rgba(255,205,70,0.95)', 1);
+
+        ctx.save();
+        ctx.font = '700 15px "Georgia", "PingFang SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fff8dc';
+        ctx.shadowColor = 'rgba(255, 198, 66, 0.9)';
+        ctx.shadowBlur = 12;
+        ctx.fillText(f.star.name, x, y + 22);
+        ctx.restore();
+
+        if (f.t >= 1) {
+          studentStars.push(f.star);
+          spawnBurst(Math.cos(f.star.angle) * f.star.r, f.star.h, Math.sin(f.star.angle) * f.star.r, 34, 0.62, true);
+          SFX.playStarHang();
+          updateRollCallUI();
+          flyingStars.splice(i, 1);
+        }
+      }
+    }
+
+    function drawBurstSparks(dt) {
+      if (burstSparks.length === 0) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = burstSparks.length - 1; i >= 0; i--) {
+        const b = burstSparks[i];
+        b.life += dt;
+        if (b.life >= b.maxLife) { burstSparks.splice(i, 1); continue; }
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        b.vx *= 0.96; b.vy = b.vy * 0.96 - 0.08 * dt; b.vz *= 0.96;
+        const frac = 1 - b.life / b.maxLife;
+        const p = project3D(b.x, b.y, b.z);
+        const sz = b.size * p.scale * (0.4 + 0.8 * frac);
+        ctx.globalAlpha = frac * frac;
+        ctx.drawImage(SPRITES[b.sprite], p.x - sz * 0.5, p.y - sz * 0.5, sz, sz);
+      }
+      ctx.restore();
+    }
+
+    // Glowing cyan Hand-Skeleton indicator on the left (matches vid_sheet_1 #4–5!)
+    function drawHandSkeletonIndicator(t) {
+      if (STATE.handSkeletonOpenness < 0) return;
+      const open = clamp(STATE.handSkeletonOpenness, 0, 1);
+      const cx = Math.max(92, W * 0.13);
+      const cy = H * 0.42;
+      const spread = lerp(0.18, 0.95, open);
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.strokeStyle = 'rgba(135, 240, 255, 0.85)';
+      ctx.fillStyle = 'rgba(205, 252, 255, 0.95)';
+      ctx.shadowColor = 'rgba(92, 224, 255, 0.85)';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2;
+
+      const palmY = 26;
+      const fingerAngles = [-0.72, -0.34, 0, 0.34, 0.68];
+      const fingerLens = [42, 56, 62, 55, 44];
+
+      // Palm arc
+      ctx.beginPath();
+      fingerAngles.forEach((a, idx) => {
+        const ang = a * spread - Math.PI / 2;
+        const len = fingerLens[idx] * lerp(0.75, 1.05, open);
+        const midX = Math.cos(ang) * len * 0.55;
+        const midY = palmY + Math.sin(ang) * len * 0.55;
+        const tipX = Math.cos(ang) * len;
+        const tipY = palmY + Math.sin(ang) * len;
+
+        ctx.moveTo(0, palmY);
+        ctx.lineTo(midX, midY);
+        ctx.lineTo(tipX, tipY);
+      });
+      ctx.stroke();
+
+      // Joint dots
+      ctx.beginPath();
+      ctx.arc(0, palmY, 4, 0, Math.PI * 2);
+      ctx.fill();
+      fingerAngles.forEach((a, idx) => {
+        const ang = a * spread - Math.PI / 2;
+        const len = fingerLens[idx] * lerp(0.75, 1.05, open);
+        const midX = Math.cos(ang) * len * 0.55;
+        const midY = palmY + Math.sin(ang) * len * 0.55;
+        const tipX = Math.cos(ang) * len;
+        const tipY = palmY + Math.sin(ang) * len;
+        ctx.beginPath();
+        ctx.arc(midX, midY, 2.8, 0, Math.PI * 2);
+        ctx.arc(tipX, tipY, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 8. Stage Title, Card-Flip & Student Name Star Queue
+    // =========================================================================
+    const stageTitle = document.getElementById('stage-title');
+    const tEn = document.getElementById('t-en');
+    const tCn = document.getElementById('t-cn');
+    const tSub = document.getElementById('t-sub');
+    const tRoster = document.getElementById('t-roster');
+    const bottomCaption = document.getElementById('bottom-caption');
+    const wavePanel = document.getElementById('wave-panel');
+    const waveBars = document.querySelectorAll('#wave-bars span');
+    const pillarBar = document.getElementById('pillar-bar');
+    const waveLabel = document.getElementById('wave-label');
+
+    const cardStage = document.getElementById('card-stage');
+    const holidayCard = document.getElementById('holiday-card');
+    const cardNameEl = document.getElementById('card-name');
+    const rcPanel = document.getElementById('rollcall-panel');
+    const rcCount = document.getElementById('rc-count');
+    const rcList = document.getElementById('rc-list');
+    const rcInput = document.getElementById('rc-input');
+    const btnRollcall = document.getElementById('btn-rollcall');
+
+    let titleFadeTimer = null;
+    function showStageTitle(en, cn, sub, sticky = false, showRoster = false) {
+      tEn.textContent = en;
+      tCn.textContent = cn;
+      tSub.textContent = sub;
+      tRoster.innerHTML = '';
+      if (showRoster && studentStars.length > 0) {
+        studentStars.forEach((st) => {
+          const chip = document.createElement('span');
+          chip.className = 'roster-chip';
+          chip.textContent = '★ ' + st.name;
+          tRoster.appendChild(chip);
+        });
+      }
+      stageTitle.classList.add('visible');
+      clearTimeout(titleFadeTimer);
+      if (!sticky) {
+        titleFadeTimer = setTimeout(() => {
+          if (!STATE.finaleMode) stageTitle.classList.remove('visible');
+        }, 4200);
+      }
+    }
+
+    let toastTimer = null;
+    const toastEl = document.getElementById('toast');
+    function showToast(msg, ms = 3600) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+    }
+
+    // Card Queue so multiple kids speaking in sequence never clash!
+    const nameQueue = [];
+    let cardBusy = false;
+
+    function createStudentStarSlot(name) {
+      const idx = studentStars.length + flyingStars.length;
+      // Golden-angle spiral distribution from bottom-mid up toward upper tree so every name is clearly visible!
+      const h = 0.14 + ((idx * 0.6180339) % 0.72);
+      const tier = 1 + 0.08 * Math.sin(h * Math.PI * 16);
+      const r = Math.pow(1 - h, 0.88) * tier * 1.04;
+      const angle = idx * 2.39996 + (Math.random() - 0.5) * 0.25;
+      const sTheta = Math.random() * Math.PI * 2;
+      const sDist = 1.6 + Math.random() * 1.8;
+      return {
+        id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        name,
+        h, r, angle,
+        sx: Math.cos(sTheta) * sDist * 1.3,
+        sy: 0.2 + Math.random() * 0.7,
+        sz: Math.sin(sTheta) * sDist,
+        phase: Math.random() * Math.PI * 2
+      };
+    }
+
+    function enqueueStudentName(rawName) {
+      const cleaned = rawName.trim().replace(/[^\w\u4e00-\u9fa5\s'-]/g, '').trim();
+      if (!cleaned) return;
+      // Format English names cleanly (Title Case), leave Chinese untouched
+      const formatted = /^[a-zA-Z\s'-]+$/.test(cleaned)
+        ? cleaned.split(/\s+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')
+        : cleaned;
+
+      // Avoid immediate duplicate within 5 seconds
+      const existsRecent = studentStars.some((s) => s.name.toLowerCase() === formatted.toLowerCase())
+        || flyingStars.some((f) => f.star.name.toLowerCase() === formatted.toLowerCase())
+        || nameQueue.some((n) => n.toLowerCase() === formatted.toLowerCase());
+      if (existsRecent) {
+        showToast(`⭐ ${formatted} 的星星已经在树上闪耀啦！`, 2400);
+        return;
+      }
+
+      nameQueue.push(formatted);
+      processNameQueue();
+    }
+
+    function processNameQueue() {
+      if (cardBusy || nameQueue.length === 0) return;
+      cardBusy = true;
+      const name = nameQueue.shift();
+
+      // Ensure tree is gathered & positioned cleanly on right so card shines on the left!
+      STATE.finaleMode = false;
+      STATE.surgeMode = false;
+      wavePanel.classList.remove('visible');
+      stageTitle.classList.remove('visible');
+      STATE.targetScatter = 0;
+      STATE.targetTreeOffsetX = 0.16;
+
+      cardNameEl.textContent = name;
+      bottomCaption.textContent = `确认挂星 · ${name} 的名字正在变成星星…`;
+
+      // Animate 3D Christmas card flip (front snowflake -> back golden star + student name)
+      holidayCard.className = 'holiday-card';
+      cardStage.classList.add('visible');
+      SFX.playShimmer(true);
+
+      requestAnimationFrame(() => {
+        holidayCard.classList.add('enter');
+      });
+
+      setTimeout(() => {
+        holidayCard.classList.add('flipped');
+      }, 650);
+
+      // Launch name star from card onto the 3D tree!
+      setTimeout(() => {
+        const rect = holidayCard.getBoundingClientRect();
+        const startX = rect.left + rect.width * 0.5;
+        const startY = rect.top + rect.height * 0.42;
+        const starSlot = createStudentStarSlot(name);
+        // Gently rotate tree so the new star lands on the front-facing side!
+        STATE.rotY = -starSlot.angle + Math.PI * 0.5;
+        STATE.rotVel = 0.14;
+
+        holidayCard.classList.add('vanish');
+        flyingStars.push({
+          star: starSlot,
+          startX, startY,
+          t: 0,
+          dur: 1.35,
+          trail: []
+        });
+        bottomCaption.textContent = `一人一颗 · ${name} 的星光已飞向班级圣诞树！`;
+      }, 2250);
+
+      setTimeout(() => {
+        cardStage.classList.remove('visible');
+        cardBusy = false;
+        processNameQueue();
+      }, 2950);
+    }
+
+    function updateRollCallUI() {
+      const n = studentStars.length;
+      rcCount.textContent = n;
+      btnRollcall.textContent = `⭐ 点名挂星 (${n})`;
+      rcList.innerHTML = '';
+      studentStars.forEach((st) => {
+        const tag = document.createElement('span');
+        tag.className = 'rc-tag';
+        tag.innerHTML = `★ ${st.name} <button title="移除">×</button>`;
+        tag.querySelector('button').addEventListener('click', () => {
+          studentStars = studentStars.filter((x) => x.id !== st.id);
+          updateRollCallUI();
+        });
+        rcList.appendChild(tag);
+      });
+      if (STATE.finaleMode) {
+        showStageTitle(
+          'Merry Christmas',
+          '圣诞快乐',
+          studentStars.length > 0
+            ? `全班 ${studentStars.length} 颗星光已点亮 · 愿每个孩子闪闪发光`
+            : '愿每一颗星光都照亮温暖的冬夜',
+          true,
+          true
+        );
+      }
+    }
+
+    // =========================================================================
+    // 9. Weather Switching & Surge / Finale Transitions
+    // =========================================================================
+    const WEATHER_META = {
+      snow:      { en: 'Snow!', cn: '下雪', sub: '语音天气口令 · 浪漫冬雪悄然飘落' },
+      blizzard:  { en: 'Blizzard!', cn: '暴风雪', sub: '语音天气口令 · 漫天飞雪中的暖光圣诞树' },
+      stars:     { en: 'Stars!', cn: '满天星', sub: '语音天气口令 · 金色星河与流星雨划过夜空' },
+      aurora:    { en: 'Northern Lights!', cn: '极光', sub: '语音天气口令 · 梦幻北极光在雪山上空舞动' },
+      fireworks: { en: 'Fireworks!', cn: '烟花', sub: '语音天气口令 · 璀璨圣诞烟花点亮夜空' },
+      rain:      { en: 'Rain!', cn: '冬日夜雨', sub: '语音天气口令 · 细雨微凉，星光愈暖' }
+    };
+
+    function setWeather(w, announce = true) {
+      if (!WEATHER_META[w]) return;
+      STATE.finaleMode = false;
+      STATE.weather = w;
+      STATE.targetTreeOffsetX = 0.14;
+      document.querySelectorAll('#weather-drawer .btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.weather === w);
+      });
+      bottomCaption.classList.remove('finale-pos');
+      if (announce) {
+        const meta = WEATHER_META[w];
+        showStageTitle(meta.en, meta.cn, meta.sub, false, false);
+        bottomCaption.textContent = `当前气候背景：${meta.en} ${meta.cn}`;
+        SFX.playShimmer(true);
+      }
+    }
+
+    function enterSurgeMode() {
+      STATE.finaleMode = false;
+      STATE.surgeMode = true;
+      STATE.pillarLevel = 0.04;
+      STATE.pillarTarget = 0.04;
+      STATE.targetScatter = 0;
+      STATE.targetTreeOffsetX = 0.06;
+      stageTitle.classList.remove('visible');
+      wavePanel.classList.add('visible');
+      waveLabel.textContent = '全班大声喊 "Merry Christmas!" 光柱往上冲！';
+      bottomCaption.textContent = '全班声浪 · 喊出 "Merry Christmas!"，声音越大光柱冲得越高';
+      btnSurge.classList.add('active');
+      if (!VoiceCtrl.active) {
+        VoiceCtrl.start({ withMicMeter: true });
+      } else {
+        VoiceCtrl.startMicMeterIfSafe();
+      }
+    }
+
+    function triggerInstantPillarSummit(msg = '✨ Merry Christmas! 光柱冲顶，圣诞树点亮啦！ ✨') {
+      STATE.finaleMode = false;
+      STATE.surgeMode = true;
+      if (STATE.pillarLevel < 0.04 || STATE.pillarLevel > 0.95) STATE.pillarLevel = 0.04;
+      STATE.targetScatter = 0;
+      STATE.targetTreeOffsetX = 0.06;
+      stageTitle.classList.remove('visible');
+      wavePanel.classList.add('visible');
+      STATE.pillarTarget = 1.05;
+      waveLabel.textContent = '✨ Merry Christmas! 光柱直冲树顶！';
+      bottomCaption.textContent = msg;
+      SFX.playShimmer(true);
+    }
+
+    function completePillarSummit() {
+      STATE.surgeMode = false;
+      STATE.pillarFlash = 1.0;
+      STATE.pillarTarget = 0;
+      STATE.treeForm = 1.0;
+      btnSurge.classList.remove('active');
+      // Release local mic meter so SpeechRecognition has 100% exclusive mic access for climate & names!
+      VoiceCtrl.stopMicMeter();
+      spawnBurst(0, 1.02, 0, 88, 1.05, true);
+      SFX.playPillarSummit();
+      showStageTitle('Merry Christmas!', '光柱冲顶 · 星树点亮', '全班的祝福汇成最亮的树顶之星', false, false);
+      bottomCaption.textContent = '✨ 圣诞树已完全点亮！现在可以说气候词，或依次说 "I am 名字" 挂星星！';
+      setTimeout(() => wavePanel.classList.remove('visible'), 1800);
+    }
+
+    function enterFinaleMode() {
+      STATE.finaleMode = true;
+      STATE.surgeMode = false;
+      STATE.targetScatter = 0;
+      STATE.targetTreeOffsetX = 0.17;
+      STATE.pillarTarget = 0;
+      wavePanel.classList.remove('visible');
+      btnSurge.classList.remove('active');
+      weatherDrawer.classList.remove('visible');
+      rcPanel.classList.remove('visible');
+      bottomCaption.classList.add('finale-pos');
+      bottomCaption.textContent = '拖拽屏幕可 360° 旋转圣诞树 · 按 H 键隐藏底部栏适合全班合影';
+      showStageTitle(
+        'Merry Christmas',
+        '圣诞快乐',
+        studentStars.length > 0
+          ? `全班 ${studentStars.length} 颗星光已点亮 · 每一颗都是独一无二的你`
+          : '愿每一颗星光都照亮温暖的冬夜',
+        true,
+        true
+      );
+      spawnBurst(0, 1.0, 0, 65, 0.9, true);
+      SFX.playFinaleMelody();
+    }
+
+    // =========================================================================
+    // 10. Unified Voice Engine:
+    //     - "Merry Christmas!" -> Light Pillar Surge to Apex & Build Tree!
+    //     - Weather Commands: Snow / Blizzard / Stars / Northern Lights / Fireworks / Rain
+    //     - Student Roll-Call: "I am xxx" / "My name is xxx" / "我是xxx" -> Name turns to Star!
+    //     - Real-time Volume Bar -> Drives Light Pillar height even completely offline!
+    // =========================================================================
+    const statusDot = document.getElementById('status-dot');
+    const statusLabel = document.getElementById('status-label');
+    const heardText = document.getElementById('heard-text');
+    const btnVoice = document.getElementById('btn-voice');
+    const btnLang = document.getElementById('btn-lang');
+    const rcLangBtn = document.getElementById('rc-lang');
+    const rcDirectBtn = document.getElementById('rc-direct');
+
+    const IS_SAFARI = /^((?!chrome|android|edg).)*safari/i.test(navigator.userAgent);
+    const IS_EDGE = /\bEdg\//i.test(navigator.userAgent);
+    const IS_IOS = /iPad|iPhone|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    const VoiceCtrl = {
+      active: false,
+      lang: 'en-US',
+      directNameMode: false,
+      recognition: null,
+      stream: null,
+      ac: null,
+      analyser: null,
+      freq: null,
+      raf: null,
+      restartTimer: null,
+      nameDebounceTimer: null,
+      pendingName: '',
+      recentChunks: [],
+      lastCmdKey: '',
+      lastCmdTime: 0,
+      offlineMode: false,
+      errorMsg: '',
+
+      async start(opts = {}) {
+        SFX.getAC();
+        if (this.active) return;
+
+        this.active = true;
+        this.offlineMode = false;
+        this.errorMsg = '';
+        this.recentChunks = [];
+        this.lastCmdKey = '';
+
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          // Start SpeechRecognition FIRST without holding an exclusive getUserMedia lock
+          // (prevents macOS Safari / Chrome mic capture silence bugs!)
+          this.startSpeech();
+          if (opts.withMicMeter) {
+            this.startMicMeterIfSafe();
+          }
+        } else {
+          this.offlineMode = true;
+          this.errorMsg = '当前浏览器不支持语音口令识别，请使用 Microsoft Edge / Chrome / Safari';
+          await this.startMicMeter();
+          showToast(this.errorMsg + '，已开启离线声浪冲顶。', 5200);
+        }
+
+        this.syncUI();
+      },
+
+      stop() {
+        this.active = false;
+        this.errorMsg = '';
+        clearTimeout(this.restartTimer);
+        clearTimeout(this.nameDebounceTimer);
+        this.pendingName = '';
+        this.recentChunks = [];
+        if (this.recognition) {
+          try {
+            this.recognition.onend = null;
+            this.recognition.onerror = null;
+            this.recognition.onresult = null;
+            this.recognition.abort();
+          } catch (_) {}
+          this.recognition = null;
+        }
+        this.stopMicMeter();
+        heardText.classList.remove('show');
+        this.syncUI();
+      },
+
+      startMicMeterIfSafe() {
+        // On Safari, running getUserMedia alongside webkitSpeechRecognition breaks speech input
+        if (IS_SAFARI && !this.offlineMode) return;
+        this.startMicMeter();
+      },
+
+      async startMicMeter() {
+        if (this.analyser) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+          });
+          const AC = window.AudioContext || window.webkitAudioContext;
+          this.ac = new AC();
+          const src = this.ac.createMediaStreamSource(this.stream);
+          this.analyser = this.ac.createAnalyser();
+          this.analyser.fftSize = 256;
+          this.analyser.smoothingTimeConstant = 0.72;
+          src.connect(this.analyser);
+          this.freq = new Uint8Array(this.analyser.frequencyBinCount);
+          this.pollAudio();
+        } catch (err) {
+          console.warn('Mic meter unavailable:', err);
+        }
+      },
+
+      stopMicMeter() {
+        if (this.raf) {
+          cancelAnimationFrame(this.raf);
+          this.raf = null;
+        }
+        if (this.stream) {
+          this.stream.getTracks().forEach((t) => t.stop());
+          this.stream = null;
+        }
+        if (this.ac) {
+          this.ac.close().catch(() => {});
+          this.ac = null;
+        }
+        this.analyser = null;
+        STATE.audioLevel = 0;
+      },
+
+      pulseWaveBars(intensity = 0.85) {
+        waveBars.forEach((bar, idx) => {
+          const center = 1 - Math.abs(idx - 5.5) / 6;
+          const h = Math.max(8, Math.min(54, 10 + (0.35 + Math.random() * 0.65) * 44 * center * intensity));
+          bar.style.height = h.toFixed(0) + 'px';
+        });
+      },
+
+      pollAudio() {
+        if (!this.analyser) return;
+        this.analyser.getByteFrequencyData(this.freq);
+
+        let sum = 0;
+        const n = Math.min(48, this.freq.length);
+        for (let i = 2; i < n; i++) sum += this.freq[i];
+        const level = clamp((sum / Math.max(1, n - 2)) / 128, 0, 1);
+        STATE.audioLevel = STATE.audioLevel * 0.68 + level * 0.32;
+
+        // Animate left golden waveform bars
+        waveBars.forEach((bar, idx) => {
+          const bin = Math.min(this.freq.length - 1, 2 + idx * 3);
+          const h = Math.max(8, Math.min(54, 8 + (this.freq[bin] / 255) * 48));
+          bar.style.height = h.toFixed(0) + 'px';
+        });
+
+        // Drive Light Pillar height with classroom shout volume!
+        // In offline/iPad volume fallback mode, shouting loudly EVEN outside surge mode automatically starts the pillar surge!
+        if (this.offlineMode && !STATE.surgeMode && STATE.audioLevel > 0.42 && STATE.pillarFlash < 0.05 && !cardBusy) {
+          enterSurgeMode();
+        }
+        if (STATE.surgeMode && STATE.pillarTarget < 1.0) {
+          if (STATE.audioLevel > 0.22) {
+            STATE.pillarTarget = clamp(STATE.pillarTarget + STATE.audioLevel * 0.026, 0, 1.05);
+          } else {
+            STATE.pillarTarget = Math.max(0.05, STATE.pillarTarget - 0.004);
+          }
+        }
+
+        this.raf = requestAnimationFrame(() => this.pollAudio());
+      },
+
+      startSpeech() {
+        if (!this.active || this.offlineMode) return;
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return;
+
+        // Always clean up previous instance and construct a fresh SR instance
+        // (avoids silent stalls in Safari / Edge / Chrome after auto-restart!)
+        if (this.recognition) {
+          try {
+            this.recognition.onend = null;
+            this.recognition.onerror = null;
+            this.recognition.onresult = null;
+            this.recognition.abort();
+          } catch (_) {}
+          this.recognition = null;
+        }
+
+        const rec = new SR();
+        rec.lang = this.lang;
+        // Safari works far more reliably with continuous=false + fast auto-restart
+        rec.continuous = !IS_SAFARI;
+        rec.interimResults = true;
+        rec.maxAlternatives = 5;
+
+        rec.onstart = () => {
+          this.errorMsg = '';
+          this.syncUI();
+        };
+
+        rec.onspeechstart = () => {
+          this.pulseWaveBars(0.9);
+          if (STATE.surgeMode && STATE.pillarTarget < 0.7) {
+            STATE.pillarTarget = Math.min(0.85, STATE.pillarTarget + 0.16);
+          }
+        };
+
+        rec.onresult = (ev) => {
+          if (!this.active) return;
+          this.pulseWaveBars(1.0);
+
+          let displayPhrase = '';
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            const isFinal = res.isFinal;
+            const alts = [];
+            for (let a = 0; a < res.length; a++) {
+              const txt = (res[a].transcript || '').trim();
+              if (txt) alts.push(txt);
+            }
+            if (alts.length === 0) continue;
+            displayPhrase = alts[0];
+
+            // Keep a short rolling history of finalized utterances so "I am" + pause + "Lily" still matches!
+            const prevFinal = this.recentChunks.slice(-1).join(' ');
+            const combinedAlts = [...alts];
+            if (prevFinal) {
+              combinedAlts.push(prevFinal + ' ' + alts[0]);
+            }
+
+            if (isFinal) {
+              this.recentChunks.push(alts[0]);
+              if (this.recentChunks.length > 3) this.recentChunks.shift();
+            }
+
+            this.handleSpeechAlternatives(combinedAlts, isFinal);
+          }
+
+          if (displayPhrase) {
+            heardText.textContent = `🎤 听到: "${displayPhrase}"`;
+            heardText.classList.add('show');
+          }
+        };
+
+        rec.onerror = (ev) => {
+          console.warn('SpeechRecognition error:', ev.error);
+          if (ev.error === 'no-speech' || ev.error === 'aborted') {
+            return; // Normal silence timeout; onend will restart cleanly
+          }
+          if (ev.error === 'network') {
+            this.offlineMode = true;
+            this.errorMsg = IS_EDGE
+              ? '⚠️ 语音服务暂时断网，请检查网络连接（已保留离线声浪与手动按钮）'
+              : '⚠️ Chrome 无法连接谷歌语音服务（国内网络常见限制）！请改用 Microsoft Edge 或 Safari 打开即可流畅识别气候词与学生名字';
+            try { rec.abort(); } catch (_) {}
+            this.recognition = null;
+            this.startMicMeter();
+            showToast(this.errorMsg, 7500);
+            this.syncUI();
+          } else if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            this.offlineMode = true;
+            try { rec.abort(); } catch (_) {}
+            this.recognition = null;
+            // Automatically fall back to local mic volume (just like the previous tree!) so shouting still drives the light pillar!
+            this.startMicMeter().then(() => {
+              if (this.analyser) {
+                this.errorMsg = IS_IOS
+                  ? '🎤 已自动切换为音量声控（喊 Merry Christmas 光柱即可冲顶）· iPad 本地打开受苹果限制不支持自动听写，气候请点下方切换，点名可用输入法麦克风'
+                  : '🎤 已切换为离线音量声控（大声喊即可冲顶）· 本地 file:// 限制了文字识别，电脑端建议用 Edge 打开体验完整口令';
+              } else {
+                this.errorMsg = IS_IOS
+                  ? '⚠️ iPad 当前浏览器拦截了本地文件麦克风权限，请点击下方按钮演示，或移至电脑 Edge 浏览器打开'
+                  : '⚠️ 麦克风或语音识别权限被拦截，请在浏览器地址栏允许麦克风权限';
+              }
+              showToast(this.errorMsg, 6500);
+              this.syncUI();
+            });
+            this.syncUI();
+          } else if (ev.error === 'audio-capture') {
+            this.errorMsg = '⚠️ 未检测到麦克风输入，请检查系统麦克风设备';
+            showToast(this.errorMsg, 5000);
+            this.syncUI();
+          }
+        };
+
+        rec.onend = () => {
+          if (this.active && !this.offlineMode) {
+            clearTimeout(this.restartTimer);
+            this.restartTimer = setTimeout(() => {
+              if (this.active && !this.offlineMode) {
+                this.startSpeech();
+              }
+            }, IS_SAFARI ? 180 : 240);
+          }
+        };
+
+        this.recognition = rec;
+        try {
+          rec.start();
+        } catch (err) {
+          console.warn('Speech start retry:', err);
+          clearTimeout(this.restartTimer);
+          this.restartTimer = setTimeout(() => {
+            if (this.active && !this.offlineMode) this.startSpeech();
+          }, 450);
+        }
+      },
+
+      extractStudentName(rawText) {
+        if (!rawText) return '';
+        const text = rawText.trim();
+
+        // 1. Explicit English & Chinese self-intro patterns ("I am Lily", "I'm Kevin", "My name is Tom", "我是小明")
+        const patterns = [
+          /(?:^|[\s,!.?])(?:i\s+am|i'm|im|my\s+name\s+is|my\s+name's|my\s+name|name\s+is|this\s+is)\s+(?:a\s+)?([a-zA-Z]{2,18}(?:\s+[a-zA-Z]{2,14})?)/i,
+          /(?:^|[\s,!.?])(?:i\s+am|i'm|im|my\s+name\s+is)\s*([\u4e00-\u9fa5]{1,6})/i,
+          /(?:我是|我叫|我的名字是|名字是)\s*([\u4e00-\u9fa5]{1,5}|[a-zA-Z]{2,18}(?:\s+[a-zA-Z]{2,14})?)/
+        ];
+
+        const stopWords = /\b(please|merry|christmas|xmas|snow|snowy|snowing|blizzard|storm|stars|star|starry|aurora|northern|lights|light|fireworks|firework|rain|rainy|teacher|hello|hi|thank|thanks|you|here|ready|happy|good|fine|very|so|a|the|is|am)\b/gi;
+
+        for (const re of patterns) {
+          const m = text.match(re);
+          if (m && m[1]) {
+            let candidate = m[1].replace(stopWords, ' ').replace(/\s+/g, ' ').trim();
+            // Keep first 1-2 clean words
+            if (/^[a-zA-Z\s'-]+$/.test(candidate)) {
+              candidate = candidate.split(/\s+/).slice(0, 2).join(' ');
+            }
+            if (candidate && candidate.length >= 1) {
+              return candidate;
+            }
+          }
+        }
+
+        // 2. Direct Name Mode (when teacher clicks "🎯 直接喊名字模式：开", a single spoken name works directly!)
+        if (this.directNameMode) {
+          const cleaned = text
+            .replace(/[^\w\u4e00-\u9fa5\s'-]/g, ' ')
+            .replace(stopWords, ' ')
+            .replace(/下雪|暴风雪|满天星|星空|极光|烟花|下雨|圣诞快乐|最终效果/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (cleaned && cleaned.length >= 2 && cleaned.length <= 16 && cleaned.split(/\s+/).length <= 2) {
+            return cleaned;
+          }
+        }
+
+        return '';
+      },
+
+      scheduleStudentName(name, immediate) {
+        if (!name) return;
+        this.pendingName = name;
+        heardText.textContent = `⭐ 识别到名字: "${name}"（即将化星挂树…）`;
+        heardText.classList.add('show');
+
+        clearTimeout(this.nameDebounceTimer);
+        if (immediate) {
+          const finalName = this.pendingName;
+          this.pendingName = '';
+          this.recentChunks = []; // clear buffer so next student starts fresh!
+          enqueueStudentName(finalName);
+        } else {
+          // Wait 680ms after interim stabilizes so multi-syllable names ("E..." -> "Emily") finish cleanly!
+          this.nameDebounceTimer = setTimeout(() => {
+            if (!this.pendingName) return;
+            const finalName = this.pendingName;
+            this.pendingName = '';
+            this.recentChunks = [];
+            enqueueStudentName(finalName);
+          }, 680);
+        }
+      },
+
+      canRunCmd(key, cooldownMs = 1200) {
+        const now = performance.now();
+        if (this.lastCmdKey === key && now - this.lastCmdTime < cooldownMs) return false;
+        this.lastCmdKey = key;
+        this.lastCmdTime = now;
+        return true;
+      },
+
+      handleSpeechAlternatives(alts, isFinal) {
+        // 1. First check Student Name ("I am xxx" / "My name is xxx" / "我是xxx") across all alternatives!
+        for (const raw of alts) {
+          const foundName = this.extractStudentName(raw);
+          if (foundName) {
+            this.scheduleStudentName(foundName, isFinal);
+            return;
+          }
+        }
+
+        // 2. Check Holiday / Climate / Finale commands across ALL alternatives (instant on interim OR final!)
+        for (const raw of alts) {
+          const lower = raw.toLowerCase().replace(/[^a-z\u4e00-\u9fa5\s']/g, ' ').replace(/\s+/g, ' ').trim();
+          if (!lower) continue;
+
+          // "Merry Christmas!" -> Light Pillar Surge to Apex!
+          if (/\b(merry\s*christmas|marry\s*christmas|mary\s*christmas|merry\s*xmas|happy\s*christmas|christmas)\b/.test(lower) || /圣诞快乐|圣诞节快乐/.test(lower)) {
+            if (this.canRunCmd('merry', 2200)) {
+              triggerInstantPillarSummit('✨ 听到 "Merry Christmas!" 光柱直冲树顶！ ✨');
+            }
+            return;
+          }
+
+          // Weather: Blizzard (check before snow so "snowstorm" hits blizzard!)
+          if (/\b(blizzard|blizzards|snowstorm|snow\s*storm|storm|windy|wizard|gizzard)\b/.test(lower) || /暴风雪|风雪|大雪/.test(lower)) {
+            if (this.canRunCmd('w-blizzard', 1200)) setWeather('blizzard');
+            return;
+          }
+
+          // Weather: Northern Lights / Aurora
+          if (/\b(northern\s*lights?|north\s*lights?|aurora|polar\s*lights?|aurora\s*borealis)\b/.test(lower) || /极光|北极光/.test(lower)) {
+            if (this.canRunCmd('w-aurora', 1200)) setWeather('aurora');
+            return;
+          }
+
+          // Weather: Fireworks
+          if (/\b(fireworks?|fire\s*works?|fire\s*work)\b/.test(lower) || /烟花|焰火|礼花/.test(lower)) {
+            if (this.canRunCmd('w-fireworks', 1200)) setWeather('fireworks');
+            return;
+          }
+
+          // Weather: Stars
+          if (/\b(stars?|starry|galaxy|milky\s*way)\b/.test(lower) || /满天星|星空|星星/.test(lower)) {
+            if (this.canRunCmd('w-stars', 1200)) setWeather('stars');
+            return;
+          }
+
+          // Weather: Snow
+          if (/\b(snow|snowy|snowing|snowfall|snowflake)\b/.test(lower) || /下雪|雪花|飘雪/.test(lower)) {
+            if (this.canRunCmd('w-snow', 1200)) setWeather('snow');
+            return;
+          }
+
+          // Weather: Rain
+          if (/\b(rain|rainy|raining|rainfall)\b/.test(lower) || /下雨|雨夜/.test(lower)) {
+            if (this.canRunCmd('w-rain', 1200)) setWeather('rain');
+            return;
+          }
+
+          // Finale command
+          if (/\b(finale|final\s*show|show\s*time)\b/.test(lower) || /最终效果|全班合影/.test(lower)) {
+            if (this.canRunCmd('finale', 2200)) enterFinaleMode();
+            return;
+          }
+        }
+      },
+
+      toggleLang() {
+        this.lang = this.lang === 'en-US' ? 'zh-CN' : 'en-US';
+        const isEn = this.lang === 'en-US';
+        btnLang.textContent = isEn ? '🌐 英文' : '🌐 中文';
+        rcLangBtn.textContent = isEn ? '🌐 识别：英文' : '🌐 识别：中文';
+        if (this.active && !this.offlineMode) {
+          this.startSpeech();
+        }
+        this.syncUI();
+        showToast(isEn
+          ? '已切为英文语音识别：请说 "Merry Christmas"、"Snow / Blizzard / Stars / Northern Lights / Fireworks"、"I am Lily"'
+          : '已切为中文语音识别：请说 "圣诞快乐"、"下雪 / 暴风雪 / 满天星 / 极光 / 烟花"、"我是小明"', 4200);
+      },
+
+      syncUI() {
+        statusDot.classList.toggle('listening', this.active && !this.offlineMode);
+        btnVoice.classList.toggle('green-on', this.active);
+        btnVoice.textContent = this.active ? '🎤 声控：开' : '🎤 声控：关';
+        const langTag = this.lang === 'en-US' ? '英文 en-US' : '中文 zh-CN';
+
+        if (this.errorMsg) {
+          statusLabel.textContent = this.errorMsg;
+        } else if (this.active) {
+          statusLabel.textContent = this.lang === 'en-US'
+            ? `正在聆听 (${langTag}) · 说 "Merry Christmas" / "Snow · Blizzard · Stars · Northern Lights · Fireworks" / "I am 名字"`
+            : `正在聆听 (${langTag}) · 说 "圣诞快乐" / "下雪 · 暴风雪 · 满天星 · 极光 · 烟花" / "我是名字"`;
+        } else {
+          statusLabel.textContent = '点击下方「🎤 声控」即可说 Merry Christmas / 气候词 / I am 名字';
+        }
+      }
+    };
+
+    // =========================================================================
+    // 11. Offline-Capable Webcam Hand Open/Pinch Gesture Tracker!
+    //     - Zero external CDN needed! Tracks hand skin/foreground spatial spread
+    //       in real time: Wide open palm -> scatter starlight; Closed fist/pinch -> gather tree!
+    // =========================================================================
+    const camVideo = document.getElementById('cam-video');
+    const camPip = document.getElementById('cam-pip');
+    const camCanvas = document.getElementById('cam-canvas');
+    const camCtx = camCanvas.getContext('2d', { willReadFrequently: true });
+    const camStatus = document.getElementById('cam-status');
+    const btnCam = document.getElementById('btn-cam');
+
+    const HandCam = {
+      active: false,
+      stream: null,
+      raf: null,
+      smoothSpread: 0,
+      baselineMin: 999,
+      baselineMax: 0,
+      frames: 0,
+
+      async toggle() {
+        if (this.active) {
+          this.stop();
+          return;
+        }
+        try {
+          this.stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 320, height: 240, facingMode: 'user' }
+          });
+          camVideo.srcObject = this.stream;
+          await camVideo.play();
+          this.active = true;
+          this.frames = 0;
+          this.baselineMin = 999;
+          this.baselineMax = 0;
+          camPip.classList.add('visible');
+          btnCam.classList.add('green-on');
+          btnCam.textContent = '✋ 手势：开';
+          STATE.handSkeletonOpenness = 0;
+          showToast('摄像头手势已开启！把一只手举到镜头前：张开五指散成星光，握拳/捏合聚成圣诞树！', 4800);
+          this.loop();
+        } catch (err) {
+          showToast('未检测到摄像头或权限被拒绝，可直接使用底部「🖐️ 张开散星」按钮或按 O 键体验！', 4600);
+        }
+      },
+
+      stop() {
+        this.active = false;
+        if (this.raf) cancelAnimationFrame(this.raf);
+        if (this.stream) this.stream.getTracks().forEach((t) => t.stop());
+        this.stream = null;
+        camPip.classList.remove('visible');
+        btnCam.classList.remove('green-on');
+        btnCam.textContent = '✋ 摄像头手势';
+        STATE.handSkeletonOpenness = -1;
+      },
+
+      loop() {
+        if (!this.active) return;
+        const cw = 160, ch = 120;
+        camCtx.drawImage(camVideo, 0, 0, cw, ch);
+        const frame = camCtx.getImageData(0, 0, cw, ch).data;
+
+        // Detect warm skin-tone pixels inside central interaction box (avoids corner distractions)
+        let count = 0;
+        let sumX = 0, sumY = 0, sumX2 = 0, sumY2 = 0;
+        const x0 = 20, x1 = 140, y0 = 12, y1 = 112;
+
+        for (let y = y0; y < y1; y += 2) {
+          for (let x = x0; x < x1; x += 2) {
+            const idx = (y * cw + x) * 4;
+            const r = frame[idx], g = frame[idx + 1], b = frame[idx + 2];
+            // YCbCr skin detector (robust across classroom lighting!)
+            const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+            const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+            if (r > 70 && cr > 133 && cr < 178 && cb > 75 && cb < 130) {
+              count++;
+              sumX += x; sumY += y;
+              sumX2 += x * x; sumY2 += y * y;
+            }
+          }
+        }
+
+        // Draw subtle guide box in PIP
+        camCtx.strokeStyle = 'rgba(255, 224, 145, 0.45)';
+        camCtx.lineWidth = 1;
+        camCtx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+        if (count > 55) {
+          const mx = sumX / count;
+          const my = sumY / count;
+          const stdX = Math.sqrt(Math.max(1, sumX2 / count - mx * mx));
+          const stdY = Math.sqrt(Math.max(1, sumY2 / count - my * my));
+          // Open palm increases spatial radius (stdX + stdY) relative to compact fist/pinch!
+          const spreadMetric = stdX + stdY;
+
+          // Visualize detected centroid & spread ring in PIP
+          camCtx.strokeStyle = '#62f2ff';
+          camCtx.lineWidth = 2;
+          camCtx.beginPath();
+          camCtx.arc(mx, my, spreadMetric * 0.72, 0, Math.PI * 2);
+          camCtx.stroke();
+
+          this.frames++;
+          // Auto-adapt gentle range
+          this.baselineMin = Math.min(this.baselineMin, spreadMetric);
+          this.baselineMax = Math.max(this.baselineMax, spreadMetric);
+          // Clamp reasonable anatomical range so it responds immediately even on first gesture!
+          const lo = Math.min(26, this.baselineMin + 2);
+          const hi = Math.max(44, Math.min(62, this.baselineMax - 2));
+          const openness = clamp((spreadMetric - lo) / Math.max(12, hi - lo), 0, 1);
+
+          this.smoothSpread = this.smoothSpread * 0.78 + openness * 0.22;
+          STATE.handSkeletonOpenness = this.smoothSpread;
+
+          if (this.smoothSpread > 0.56) {
+            STATE.targetScatter = clamp((this.smoothSpread - 0.40) / 0.55, 0, 1);
+            camStatus.textContent = '🖐️ 张开手掌 · 星光散开';
+            bottomCaption.textContent = '张开手掌 · 散成满天星光';
+          } else {
+            STATE.targetScatter = 0;
+            camStatus.textContent = '🤏 聚拢手掌 · 合成圣诞树';
+            bottomCaption.textContent = '轻轻聚拢 · 合成一棵圣诞树';
+          }
+        } else {
+          camStatus.textContent = '请把手举到框内演示';
+        }
+
+        this.raf = requestAnimationFrame(() => this.loop());
+      }
+    };
+
+    // =========================================================================
+    // 12. Main Render Loop
+    // =========================================================================
+    let lastNow = performance.now();
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      STATE.time += dt;
+
+      // Smooth transitions
+      STATE.treeOffsetX = lerp(STATE.treeOffsetX, STATE.targetTreeOffsetX, Math.min(1, dt * 3.2));
+      TREE.cx = W * (0.5 + STATE.treeOffsetX);
+
+      STATE.scatter = lerp(STATE.scatter, STATE.targetScatter, Math.min(1, dt * 3.4));
+      if (STATE.surgeMode && STATE.pillarTarget > 1.0) {
+        // Cinematic ~2.1s rising light pillar sweep from base to summit
+        STATE.pillarLevel = Math.min(1.0, STATE.pillarLevel + dt * 0.48);
+      } else {
+        STATE.pillarLevel = lerp(STATE.pillarLevel, STATE.pillarTarget, Math.min(1, dt * 4.5));
+      }
+      STATE.pillarFlash = Math.max(0, STATE.pillarFlash - dt * 0.85);
+
+      if (STATE.surgeMode) {
+        pillarBar.style.width = Math.min(100, Math.round(STATE.pillarLevel * 100)) + '%';
+        if (STATE.pillarLevel >= 0.985) {
+          completePillarSummit();
+        }
+      }
+
+      if (!STATE.dragging) {
+        STATE.rotY += STATE.rotVel * dt;
+        STATE.rotVel += (0.22 - STATE.rotVel) * Math.min(1, dt * 1.8);
+        STATE.tilt += (STATE.targetTilt - STATE.tilt) * Math.min(1, dt * 2.5);
+      }
+
+      drawBackground(STATE.time, dt);
+      drawTree(STATE.time, dt);
+      drawForegroundWeather(STATE.time, dt);
+      drawHandSkeletonIndicator(STATE.time);
+
+      requestAnimationFrame(frame);
+    }
+
+    // =========================================================================
+    // 13. UI Controls, Touch Drag & Keyboard Shortcuts
+    // =========================================================================
+    const btnScatter = document.getElementById('btn-scatter');
+    const btnSurge = document.getElementById('btn-surge');
+    const btnWeather = document.getElementById('btn-weather');
+    const weatherDrawer = document.getElementById('weather-drawer');
+    const btnFinale = document.getElementById('btn-finale');
+    const btnSound = document.getElementById('btn-sound');
+    const btnFull = document.getElementById('btn-full');
+    const btnHide = document.getElementById('btn-hide');
+    const dock = document.getElementById('dock');
+    const livePill = document.getElementById('live-pill');
+
+    btnVoice.addEventListener('click', () => {
+      if (VoiceCtrl.active) VoiceCtrl.stop();
+      else VoiceCtrl.start();
+    });
+
+    btnLang.addEventListener('click', () => VoiceCtrl.toggleLang());
+
+    rcDirectBtn.addEventListener('click', () => {
+      VoiceCtrl.directNameMode = !VoiceCtrl.directNameMode;
+      rcDirectBtn.classList.toggle('active', VoiceCtrl.directNameMode);
+      rcDirectBtn.textContent = VoiceCtrl.directNameMode
+        ? '🎯 直接喊名字模式：开'
+        : '🎯 直接喊名字模式：关';
+      showToast(VoiceCtrl.directNameMode
+        ? '已开启「直接喊名字模式」：小朋友直接喊出自己的名字（如 "Lily" / "小明"）就能挂星！'
+        : '已切回标准模式：请说 "I am + 名字"（或 "我是 + 名字"）挂星！', 3400);
+    });
+
+    btnCam.addEventListener('click', () => HandCam.toggle());
+
+    function toggleScatterManual() {
+      STATE.finaleMode = false;
+      const opening = STATE.targetScatter < 0.5;
+      STATE.targetScatter = opening ? 1.0 : 0.0;
+      STATE.handSkeletonOpenness = opening ? 1.0 : 0.05;
+      setTimeout(() => {
+        if (!HandCam.active) STATE.handSkeletonOpenness = -1;
+      }, 2200);
+      btnScatter.classList.toggle('active', opening);
+      btnScatter.textContent = opening ? '🤏 聚拢成树' : '🖐️ 张开散星';
+      bottomCaption.textContent = opening ? '张开手掌 · 散成满天星光' : '轻轻捏合 · 聚成一棵圣诞树';
+      SFX.playShimmer(opening);
+    }
+    btnScatter.addEventListener('click', toggleScatterManual);
+
+    btnSurge.addEventListener('click', () => {
+      if (STATE.surgeMode) {
+        triggerInstantPillarSummit();
+      } else {
+        enterSurgeMode();
+      }
+    });
+
+    btnWeather.addEventListener('click', () => {
+      const open = !weatherDrawer.classList.contains('visible');
+      weatherDrawer.classList.toggle('visible', open);
+      if (open) rcPanel.classList.remove('visible');
+    });
+
+    document.querySelectorAll('#weather-drawer .btn').forEach((b) => {
+      b.addEventListener('click', () => {
+        setWeather(b.dataset.weather, true);
+        weatherDrawer.classList.remove('visible');
+      });
+    });
+
+    btnRollcall.addEventListener('click', () => {
+      const open = !rcPanel.classList.contains('visible');
+      rcPanel.classList.toggle('visible', open);
+      if (open) {
+        weatherDrawer.classList.remove('visible');
+        rcInput.focus();
+      }
+    });
+
+    document.getElementById('rc-close').addEventListener('click', () => rcPanel.classList.remove('visible'));
+
+    function addFromInput() {
+      const v = rcInput.value.trim();
+      if (!v) return;
+      rcInput.value = '';
+      enqueueStudentName(v);
+    }
+    document.getElementById('rc-add').addEventListener('click', addFromInput);
+    rcInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addFromInput();
+    });
+
+    const demoNames = ['Lily', 'Kevin', 'Mia', 'Lucas', 'Emma', 'Leo', 'Chloe', 'Max', 'Yoyo', 'Alice'];
+    let demoIdx = 0;
+    document.getElementById('rc-demo').addEventListener('click', () => {
+      enqueueStudentName(demoNames[demoIdx % demoNames.length]);
+      demoIdx++;
+    });
+
+    rcLangBtn.addEventListener('click', () => VoiceCtrl.toggleLang());
+
+    document.getElementById('rc-clear').addEventListener('click', () => {
+      studentStars = [];
+      updateRollCallUI();
+      showToast('已清空树上的学生星星名单', 2200);
+    });
+
+    btnFinale.addEventListener('click', () => enterFinaleMode());
+
+    btnSound.addEventListener('click', () => {
+      STATE.soundEnabled = !STATE.soundEnabled;
+      if (!STATE.soundEnabled) SFX.stopAll();
+      btnSound.classList.toggle('active', STATE.soundEnabled);
+      btnSound.textContent = STATE.soundEnabled ? '🎵' : '🔇';
+    });
+
+    btnFull.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    function toggleHideUI() {
+      STATE.uiHidden = !STATE.uiHidden;
+      dock.classList.toggle('ui-hidden', STATE.uiHidden);
+      livePill.classList.toggle('ui-hidden', STATE.uiHidden);
+      if (STATE.uiHidden) {
+        weatherDrawer.classList.remove('visible');
+        rcPanel.classList.remove('visible');
+        showToast('已隐藏界面工具栏（按 H 键恢复）', 2200);
+      }
+    }
+    btnHide.addEventListener('click', toggleHideUI);
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        triggerInstantPillarSummit();
+      } else if (e.key === 'o' || e.key === 'O') {
+        toggleScatterManual();
+      } else if (e.key === 'e' || e.key === 'E') {
+        enterFinaleMode();
+      } else if (e.key === 'f' || e.key === 'F') {
+        btnFull.click();
+      } else if (e.key === 'h' || e.key === 'H') {
+        toggleHideUI();
+      } else if (e.key === '1') setWeather('snow');
+      else if (e.key === '2') setWeather('blizzard');
+      else if (e.key === '3') setWeather('stars');
+      else if (e.key === '4') setWeather('aurora');
+      else if (e.key === '5') setWeather('fireworks');
+      else if (e.key === '6') setWeather('rain');
+    });
+
+    // Touch / Mouse 3D Rotation on Whiteboard
+    canvas.addEventListener('pointerdown', (e) => {
+      STATE.dragging = true;
+      STATE.lastX = e.clientX;
+      STATE.lastY = e.clientY;
+      canvas.setPointerCapture?.(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!STATE.dragging) return;
+      const dx = e.clientX - STATE.lastX;
+      const dy = e.clientY - STATE.lastY;
+      STATE.lastX = e.clientX;
+      STATE.lastY = e.clientY;
+      STATE.rotY += dx * 0.007;
+      STATE.rotVel = dx * 0.085;
+      STATE.tilt = clamp(STATE.tilt + dy * 0.0025, -0.15, 0.42);
+    });
+    canvas.addEventListener('pointerup', () => { STATE.dragging = false; });
+    canvas.addEventListener('pointercancel', () => { STATE.dragging = false; });
+
+    // Pinch-wheel scatter/gather smoothly on trackpad/mouse wheel!
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) > 0) {
+        STATE.targetScatter = clamp(STATE.targetScatter + e.deltaY * 0.0012, 0, 1);
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', resize);
+
+    // =========================================================================
+    // 14. Boot
+    // =========================================================================
+    resize();
+    initSceneData();
+    document.querySelector('#weather-drawer .btn[data-weather="snow"]')?.classList.add('active');
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
